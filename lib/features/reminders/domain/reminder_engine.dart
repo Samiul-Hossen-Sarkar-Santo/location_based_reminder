@@ -1,0 +1,232 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../../../core/l10n/formatters.dart';
+import '../../../core/platform/native_bridge.dart';
+import '../../../core/settings/settings_store.dart';
+import '../data/reminder_store.dart';
+import '../model/reminder.dart';
+import 'alarm_plan.dart';
+import 'reminder_timing.dart';
+
+/// Keeps reminders, Android alarms, notifications and the home-screen widget
+/// in step, and is the one place UI actions (done, snooze, delete…) go
+/// through.
+///
+/// Native side effects are best effort: the reminder list stays correct even
+/// if a call fails, and the next sync repairs it.
+class ReminderEngine extends ChangeNotifier {
+  ReminderEngine({
+    required this.store,
+    required this.settings,
+    required this.bridge,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
+
+  final ReminderStore store;
+  final SettingsStore settings;
+  final NativeBridge bridge;
+  final DateTime Function() _clock;
+
+  final _subs = <StreamSubscription<void>>[];
+  Timer? _debounce;
+  Timer? _ticker;
+  Future<void> _syncing = Future.value();
+
+  DateTime get now => _clock();
+  Formatters get format => Formatters(settings.strings);
+
+  Future<void> start() async {
+    store.addListener(_scheduleSync);
+    settings.addListener(_onSettingsChanged);
+    _subs.add(bridge.changes.listen((_) => sync()));
+    // Re-check every 30 s so "due" state and the list stay fresh while open.
+    _ticker = Timer.periodic(const Duration(seconds: 30), (_) {
+      notifyListeners();
+      sync();
+    });
+    await _pushLabels();
+    await sync();
+  }
+
+  void _scheduleSync() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 250), sync);
+  }
+
+  void _onSettingsChanged() {
+    _pushLabels();
+    _scheduleSync();
+  }
+
+  /// Applies pending notification-button presses, then brings alarms,
+  /// notifications and the widget in line with the reminder list.
+  Future<void> sync() => _syncing = _syncing.then((_) => _sync()).catchError((Object e) {
+        debugPrint('Sync failed: $e');
+      });
+
+  Future<void> _sync() async {
+    await _applyNativeEvents();
+    final t = now;
+    final reminders = store.all;
+
+    // 1. Must-handle notifications: show what is due, remove what is not.
+    final shown = await bridge.dueIds();
+    final due = reminders.where((r) => r.isDue(t)).toList();
+    for (final r in due) {
+      await _showDue(r, t);
+    }
+    final dueIds = due.map((r) => r.id).toSet();
+    for (final id in shown.difference(dueIds)) {
+      final r = store.byId(id);
+      await bridge.dismiss(id, r?.notificationId ?? 0);
+    }
+
+    // 2. Alarms for upcoming times and heads-ups.
+    final plan = AlarmPlan(format).build(reminders, t);
+    await bridge.scheduleAlarms([for (final a in plan) a.toNative()]);
+
+    // 3. Widget + whether a reboot should prompt to resume place tracking.
+    await bridge.updateWidget(_widgetData(reminders, t));
+    await bridge.setHasPlaceReminders(store.hasWatchedPlaces);
+  }
+
+  Future<void> _applyNativeEvents() async {
+    final events = await bridge.takeEvents();
+    if (events.isEmpty) return;
+    final t = now;
+    final changed = <String, Reminder>{};
+    for (final e in events) {
+      final r = changed[e.reminderId] ?? store.byId(e.reminderId);
+      if (r == null) continue;
+      switch (e.action) {
+        case 'done':
+          changed[r.id] = r.markDone(t, occurrence: r.isTime ? e.occurrence : null);
+        case 'snooze':
+          if (e.extra != null) changed[r.id] = r.copyWith(snoozedUntil: e.extra);
+        case 'fired':
+          changed[r.id] = r.copyWith(lastTriggeredAt: e.occurrence ?? t);
+      }
+    }
+    await store.upsertAll(changed.values);
+  }
+
+  Future<void> _showDue(Reminder r, DateTime t) {
+    final s = settings.strings;
+    final occurrence = r.isPlace ? r.firedAt! : (r.dueOccurrence(t) ?? t);
+    var body = AlarmPlan(format).dueBody(r);
+    if (r.isPlace) {
+      final place = r.placeName.isNotEmpty ? r.placeName : s.yourPlace;
+      final what = r.trigger == TriggerType.arrive ? s.arrivedAt(place) : s.leftPlace(place);
+      body = '$what\n$body';
+    }
+    return bridge.showDue(
+      reminderId: r.id,
+      notificationId: r.notificationId,
+      title: r.title,
+      body: body,
+      occurrence: occurrence,
+      allowSnooze: r.isTime,
+    );
+  }
+
+  Map<String, Object> _widgetData(List<Reminder> reminders, DateTime t) {
+    final s = settings.strings;
+    final f = format;
+    final due = reminders.where((r) => r.isDue(t));
+    final upcoming = reminders
+        .where((r) => !r.isDue(t) && r.nextFire(t) != null)
+        .toList()
+      ..sort((a, b) => a.nextFire(t)!.compareTo(b.nextFire(t)!));
+    final places = reminders.where((r) => store.watchedPlaces.contains(r));
+    final items = <Map<String, String>>[
+      for (final r in due) {'rid': r.id, 'title': r.title, 'sub': s.dueNow},
+      for (final r in upcoming) {'rid': r.id, 'title': r.title, 'sub': f.dateTime(r.nextFire(t)!, now: t)},
+      for (final r in places)
+        {
+          'rid': r.id,
+          'title': r.title,
+          'sub': '${r.trigger == TriggerType.arrive ? s.arriveAt : s.leave}: '
+              '${r.placeName.isNotEmpty ? r.placeName : s.yourPlace}',
+        },
+    ];
+    return {
+      'header': s.appTitle,
+      'empty': s.widgetNothing,
+      'items': items.take(3).toList(),
+    };
+  }
+
+  Future<void> _pushLabels() {
+    final s = settings.strings;
+    return bridge.setLabels({
+      'done': s.done,
+      'snooze': s.snooze,
+      'channelDue': s.channelDue,
+      'channelPre': s.channelPre,
+      'resumeTitle': s.resumeTitle,
+      'resumeBody': s.resumeBody,
+      'snoozeMinutes': settings.snoozeMinutes,
+    });
+  }
+
+  // ------------------------------------------------------------ actions
+
+  Future<void> save(Reminder r) async {
+    // Editing resets any "went off" state so it is evaluated afresh.
+    await store.upsert(r);
+  }
+
+  Future<void> markDone(Reminder r) async {
+    await bridge.dismiss(r.id, r.notificationId);
+    await store.upsert(r.markDone(now));
+  }
+
+  Future<void> snooze(Reminder r) async {
+    await bridge.dismiss(r.id, r.notificationId);
+    await store.upsert(r.copyWith(
+      snoozedUntil: now.add(Duration(minutes: settings.snoozeMinutes)),
+    ));
+  }
+
+  Future<void> setEnabled(Reminder r, bool enabled) =>
+      store.upsert(r.copyWith(enabled: enabled, clearFiredAt: !enabled, clearSnooze: !enabled));
+
+  /// Brings a finished reminder back. Time reminders resume from now.
+  Future<void> restore(Reminder r) {
+    var restored = r.copyWith(clearCompleted: true, clearFiredAt: true, clearSnooze: true, enabled: true);
+    if (r.isTime && r.recurrence == Recurrence.none) {
+      restored = restored.copyWith(clearDoneUntil: true);
+    }
+    return store.upsert(restored);
+  }
+
+  Future<void> delete(Reminder r) async {
+    await bridge.dismiss(r.id, r.notificationId);
+    await store.remove(r.id);
+  }
+
+  Future<void> clearCompleted() => store.removeWhere((r) => r.isCompleted);
+
+  /// Called by the location monitor when a place reminder goes off.
+  Future<void> placesTriggered(List<Reminder> fired) async {
+    final t = now;
+    await store.upsertAll([
+      for (final r in fired) (store.byId(r.id) ?? r).copyWith(firedAt: t, lastTriggeredAt: t),
+    ]);
+    await sync();
+  }
+
+  @override
+  void dispose() {
+    store.removeListener(_scheduleSync);
+    settings.removeListener(_onSettingsChanged);
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _debounce?.cancel();
+    _ticker?.cancel();
+    super.dispose();
+  }
+}

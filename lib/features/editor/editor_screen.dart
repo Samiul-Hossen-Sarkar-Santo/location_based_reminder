@@ -1,0 +1,303 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../app/app_scope.dart';
+import '../../core/l10n/strings.dart';
+import '../location/domain/shared_place.dart';
+import '../reminders/model/reminder.dart';
+import '../reminders/ui/reminder_actions.dart';
+import '../reminders/ui/widgets/reminder_sheet.dart';
+import '../voice/domain/voice_parser.dart';
+import '../voice/ui/voice_sheet.dart';
+import 'widgets/place_section.dart';
+import 'widgets/time_section.dart';
+
+/// Create or edit a reminder. One screen for both kinds; a switch at the
+/// top flips between "Time" and "Place".
+class EditorScreen extends StatefulWidget {
+  const EditorScreen({super.key, this.existing, this.kind, this.voice, this.sharedPlace});
+
+  final Reminder? existing;
+  final ReminderKind? kind;
+  final VoiceCommand? voice;
+  final SharedPlace? sharedPlace;
+
+  static Future<void> open(
+    BuildContext context, {
+    Reminder? existing,
+    ReminderKind? kind,
+    VoiceCommand? voice,
+    SharedPlace? sharedPlace,
+  }) {
+    return Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => EditorScreen(existing: existing, kind: kind, voice: voice, sharedPlace: sharedPlace),
+    ));
+  }
+
+  @override
+  State<EditorScreen> createState() => _EditorScreenState();
+}
+
+class _EditorScreenState extends State<EditorScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _mapController = MapController();
+  late final TextEditingController _title;
+  late final TextEditingController _note;
+  late final TextEditingController _placeName;
+
+  late ReminderKind _kind;
+  // time
+  late DateTime _dueAt;
+  late Recurrence _recurrence;
+  late List<int> _headsUps;
+  // place
+  LatLng? _point;
+  late double _radius;
+  late TriggerType _trigger;
+  late bool _repeat;
+  TimeWindow? _window;
+
+  bool _locating = false;
+  bool _mapReady = false;
+
+  bool get _isNew => widget.existing == null;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    final v = widget.voice;
+    final shared = widget.sharedPlace;
+    final settings = AppScope.read(context).settings;
+
+    _kind = e?.kind ??
+        widget.kind ??
+        (shared != null ? ReminderKind.place : ReminderKind.time);
+    _title = TextEditingController(text: e?.title ?? (v?.title.isNotEmpty == true ? v!.title : v?.heard ?? ''));
+    _note = TextEditingController(text: e?.note ?? '');
+    _placeName = TextEditingController(text: e?.placeName ?? shared?.name ?? '');
+
+    _dueAt = e?.dueAt ?? v?.when ?? _defaultTime();
+    _recurrence = e?.recurrence ?? Recurrence.none;
+    _headsUps = [...(e?.preReminders ?? settings.defaultHeadsUps)];
+
+    if (e?.hasPlace == true) _point = LatLng(e!.latitude!, e.longitude!);
+    if (shared?.hasCoordinates == true) _point = LatLng(shared!.latitude!, shared.longitude!);
+    _radius = e?.radiusMeters ?? 150;
+    _trigger = e?.trigger ?? TriggerType.arrive;
+    _repeat = e?.repeat ?? false;
+    _window = e?.window;
+
+    if (_isNew && _kind == ReminderKind.place && _point == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _useMyLocation(quiet: shared != null));
+    }
+  }
+
+  /// Next full hour, at least 30 minutes away.
+  static DateTime _defaultTime() {
+    final t = DateTime.now().add(const Duration(minutes: 30));
+    return DateTime(t.year, t.month, t.day, t.hour + 1);
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _note.dispose();
+    _placeName.dispose();
+    _mapController.dispose();
+    super.dispose();
+  }
+
+  void _moveMap(LatLng p) {
+    if (_mapReady) _mapController.move(p, 16);
+  }
+
+  Future<void> _useMyLocation({bool quiet = false}) async {
+    final app = AppScope.read(context);
+    final s = S.of(context);
+    setState(() => _locating = true);
+    final pos = await app.monitor.currentPosition();
+    if (!mounted) return;
+    setState(() => _locating = false);
+    if (pos == null) {
+      if (!quiet) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.locationUnavailable)));
+      return;
+    }
+    final here = LatLng(pos.latitude, pos.longitude);
+    setState(() => _point = here);
+    _moveMap(here);
+  }
+
+  Future<void> _dictate() async {
+    final cmd = await showVoiceSheet(context);
+    if (cmd == null || !mounted) return;
+    setState(() {
+      _title.text = cmd.title.isNotEmpty ? cmd.title : cmd.heard;
+      if (cmd.when != null) {
+        _dueAt = cmd.when!;
+        _kind = ReminderKind.time;
+      }
+    });
+  }
+
+  Future<void> _save() async {
+    final s = S.of(context);
+    if (!_formKey.currentState!.validate()) return;
+    if (_kind == ReminderKind.place && _point == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.pickPlaceFirst)));
+      return;
+    }
+    final app = AppScope.read(context);
+    final base = widget.existing ??
+        Reminder(id: const Uuid().v4(), kind: _kind, title: '', createdAt: DateTime.now());
+
+    final scheduleChanged = base.kind != _kind ||
+        base.dueAt != _dueAt ||
+        base.recurrence != _recurrence ||
+        base.latitude != _point?.latitude ||
+        base.longitude != _point?.longitude ||
+        base.trigger != _trigger;
+
+    var r = base.copyWith(
+      kind: _kind,
+      title: _title.text.trim(),
+      note: _note.text.trim(),
+      enabled: true,
+      clearCompleted: true,
+    );
+    if (_kind == ReminderKind.time) {
+      r = r.copyWith(dueAt: _dueAt, recurrence: _recurrence, preReminders: [..._headsUps]);
+    } else {
+      r = r.copyWith(
+        latitude: _point!.latitude,
+        longitude: _point!.longitude,
+        placeName: _placeName.text.trim(),
+        radiusMeters: _radius,
+        trigger: _trigger,
+        repeat: _repeat,
+        window: _window,
+        clearWindow: _window == null,
+      );
+    }
+    if (scheduleChanged) {
+      r = r.copyWith(clearDoneUntil: true, clearSnooze: true, clearFiredAt: true);
+    }
+    await app.engine.save(r);
+    if (mounted) Navigator.of(context).pop();
+    // Ask at the moment it matters (no-ops once granted).
+    await app.bridge.requestNotificationPermission();
+    if (r.isPlace) await app.monitor.sync(requestPermission: true);
+  }
+
+  void _delete() {
+    final r = widget.existing;
+    if (r == null) return;
+    ReminderActions.delete(context, r);
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_isNew ? s.newReminder : s.editReminder, style: Theme.of(context).textTheme.titleLarge),
+        actions: [
+          if (!_isNew)
+            IconButton(
+              tooltip: s.delete,
+              icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
+              onPressed: _delete,
+            ),
+          TextButton(onPressed: _save, child: Text(s.save)),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          children: [
+            SegmentedButton<ReminderKind>(
+              segments: [
+                ButtonSegment(value: ReminderKind.time, icon: const Icon(Icons.schedule), label: Text(s.filterTime)),
+                ButtonSegment(value: ReminderKind.place, icon: const Icon(Icons.place_outlined), label: Text(s.place)),
+              ],
+              selected: {_kind},
+              onSelectionChanged: (v) {
+                setState(() => _kind = v.first);
+                if (_kind == ReminderKind.place && _point == null) _useMyLocation(quiet: true);
+              },
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _title,
+              autofocus: _isNew && widget.voice == null && widget.sharedPlace == null,
+              textCapitalization: TextCapitalization.sentences,
+              style: Theme.of(context).textTheme.titleMedium,
+              decoration: InputDecoration(
+                hintText: s.remindMeTo,
+                suffixIcon: IconButton(tooltip: s.dictate, icon: const Icon(Icons.mic_none), onPressed: _dictate),
+              ),
+              validator: (v) => (v == null || v.trim().isEmpty) ? s.titleRequired : null,
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _note,
+              textCapitalization: TextCapitalization.sentences,
+              minLines: 1,
+              maxLines: 3,
+              decoration: InputDecoration(hintText: s.note, prefixIcon: const Icon(Icons.notes)),
+            ),
+            const SizedBox(height: 16),
+            if (_kind == ReminderKind.time)
+              TimeSection(
+                dueAt: _dueAt,
+                recurrence: _recurrence,
+                headsUps: _headsUps,
+                onDueAtChanged: (v) => setState(() => _dueAt = v),
+                onRecurrenceChanged: (v) => setState(() => _recurrence = v),
+                onHeadsUpsChanged: (v) => setState(() => _headsUps = v),
+              )
+            else
+              PlaceSection(
+                mapController: _mapController,
+                point: _point,
+                placeName: _placeName,
+                radius: _radius,
+                trigger: _trigger,
+                repeat: _repeat,
+                window: _window,
+                locating: _locating,
+                onPointChanged: (p) => setState(() => _point = p),
+                onPlaceNamed: (p, name) {
+                  setState(() {
+                    _point = p;
+                    _placeName.text = name;
+                  });
+                  _moveMap(p);
+                },
+                onRadiusChanged: (v) => setState(() => _radius = v),
+                onTriggerChanged: (v) => setState(() => _trigger = v),
+                onRepeatChanged: (v) => setState(() => _repeat = v),
+                onWindowChanged: (v) => setState(() => _window = v),
+                onUseMyLocation: _useMyLocation,
+                onMapReady: () {
+                  _mapReady = true;
+                  if (_point != null) _moveMap(_point!);
+                },
+              ),
+            const SizedBox(height: 20),
+            FilledButton.icon(onPressed: _save, icon: const Icon(Icons.check), label: Text(s.save)),
+            if (!_isNew) ...[
+              const SizedBox(height: 10),
+              DeleteButton(onPressed: _delete),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

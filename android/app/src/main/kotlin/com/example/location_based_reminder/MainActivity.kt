@@ -1,0 +1,277 @@
+package com.example.location_based_reminder
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.FlutterEngineCache
+import io.flutter.embedding.engine.dart.DartExecutor
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Lets receivers tell a running Flutter UI that something changed. */
+object FlutterBridge {
+    @Volatile
+    var channel: MethodChannel? = null
+
+    fun notifyChanged() {
+        Handler(Looper.getMainLooper()).post {
+            channel?.invokeMethod("nativeChanged", null)
+        }
+    }
+}
+
+class MainActivity : FlutterActivity() {
+    private var pendingPermission: MethodChannel.Result? = null
+
+    // Keep one Flutter engine alive for the whole process. Closing the screen
+    // (Back, or swiping it from recents while location tracking runs) then
+    // does not stop the Dart code that watches your location.
+    override fun provideFlutterEngine(context: Context): FlutterEngine {
+        FlutterEngineCache.getInstance().get(ENGINE_ID)?.let { return it }
+        val engine = FlutterEngine(context.applicationContext)
+        engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
+        FlutterEngineCache.getInstance().put(ENGINE_ID, engine)
+        return engine
+    }
+
+    override fun shouldDestroyEngineWithHost(): Boolean = false
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+        channel.setMethodCallHandler { call, result -> handle(call, result) }
+        FlutterBridge.channel = channel
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) captureIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureIntent(intent)
+    }
+
+    /** Turns a launch intent (notification, widget, share) into an app action. */
+    private fun captureIntent(intent: Intent?) {
+        intent ?: return
+        val action: JSONObject? = when {
+            intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true -> {
+                val text = listOfNotNull(
+                    intent.getStringExtra(Intent.EXTRA_SUBJECT),
+                    intent.getStringExtra(Intent.EXTRA_TEXT),
+                ).joinToString("\n")
+                if (text.isBlank()) null else JSONObject().put("type", "share").put("text", text)
+            }
+            intent.hasExtra(Notifier.EXTRA_ACTION) ->
+                JSONObject()
+                    .put("type", intent.getStringExtra(Notifier.EXTRA_ACTION))
+                    .put("rid", intent.getStringExtra(Notifier.EXTRA_RID) ?: "")
+            else -> null
+        }
+        if (action != null) {
+            pendingAction = action
+            FlutterBridge.channel?.invokeMethod("actionAvailable", null)
+        }
+    }
+
+    private fun handle(call: MethodCall, result: MethodChannel.Result) {
+        val ctx = applicationContext
+        try {
+            when (call.method) {
+                "takePendingAction" -> {
+                    result.success(pendingAction?.let { toMap(it) })
+                    pendingAction = null
+                }
+                "setLabels" -> {
+                    NativeStore.setLabels(ctx, JSONObject(call.arguments as Map<*, *>))
+                    Notifier.ensureChannels(ctx)
+                    result.success(null)
+                }
+                "scheduleAlarms" -> {
+                    val list = (call.arguments as List<*>).map { JSONObject(it as Map<*, *>) }
+                    Alarms.replaceAll(ctx, list)
+                    result.success(null)
+                }
+                "showDue" -> {
+                    val data = JSONObject(call.arguments as Map<*, *>)
+                    // A Done press the app has not read yet wins over a re-show.
+                    if (NativeStore.hasPendingDone(ctx, data.optString("rid"))) {
+                        result.success(null)
+                        return
+                    }
+                    val existing = NativeStore.sticky(ctx, data.optString("rid"))
+                    // Already showing the same occurrence: refresh quietly.
+                    val silent = existing != null && existing.optLong("occ") == data.optLong("occ")
+                    Notifier.showDue(ctx, data, silent)
+                    result.success(null)
+                }
+                "dismiss" -> {
+                    Notifier.dismiss(ctx, call.argument<String>("rid")!!, call.argument<Int>("notifId"))
+                    result.success(null)
+                }
+                "dueIds" -> result.success(NativeStore.stickies(ctx).keys.toList())
+                "takeEvents" -> result.success(NativeStore.takeEvents(ctx).map { toMap(it) })
+                "setHasPlaceReminders" -> {
+                    val has = call.arguments as Boolean
+                    NativeStore.setHasPlaceReminders(ctx, has)
+                    if (!has) Notifier.cancelResumeHint(ctx)
+                    result.success(null)
+                }
+                "cancelResumeHint" -> {
+                    Notifier.cancelResumeHint(ctx)
+                    result.success(null)
+                }
+                "updateWidget" -> {
+                    NativeStore.setWidget(ctx, JSONObject(call.arguments as Map<*, *>))
+                    ReminderWidget.updateAll(ctx)
+                    result.success(null)
+                }
+                "status" -> result.success(status(ctx))
+                "requestNotificationPermission" -> requestNotificationPermission(result)
+                "openNotificationSettings" -> {
+                    openSettings(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+                    )
+                    result.success(null)
+                }
+                "openExactAlarmSettings" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        openSettings(
+                            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")),
+                        )
+                    }
+                    result.success(null)
+                }
+                "requestIgnoreBattery" -> {
+                    requestIgnoreBattery()
+                    result.success(null)
+                }
+                "openAutostart" -> result.success(openAutostart())
+                "openAppSettings" -> {
+                    openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        } catch (e: Exception) {
+            result.error("native_error", e.message, null)
+        }
+    }
+
+    private fun status(ctx: Context): Map<String, Any> {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        return mapOf(
+            "notifications" to Notifier.canPost(ctx),
+            "exactAlarms" to Alarms.canScheduleExact(ctx),
+            "batteryUnrestricted" to pm.isIgnoringBatteryOptimizations(packageName),
+            "manufacturer" to Build.MANUFACTURER.lowercase(),
+            "sdk" to Build.VERSION.SDK_INT,
+        )
+    }
+
+    private fun requestNotificationPermission(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(Notifier.canPost(this))
+            return
+        }
+        pendingPermission?.success(false)
+        pendingPermission = result
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_NOTIFICATIONS) {
+            pendingPermission?.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            pendingPermission = null
+        }
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun requestIgnoreBattery() {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (pm.isIgnoringBatteryOptimizations(packageName)) {
+            openSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        } else {
+            openSettings(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")),
+            )
+        }
+    }
+
+    /** Xiaomi / Oppo / Vivo etc. have their own "autostart" screens. */
+    private fun openAutostart(): Boolean {
+        val candidates = listOf(
+            ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
+            ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"),
+            ComponentName("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"),
+            ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity"),
+            ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"),
+            ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+            ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity"),
+        )
+        for (c in candidates) {
+            val intent = Intent().setComponent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (packageManager.resolveActivity(intent, 0) != null) {
+                try {
+                    startActivity(intent)
+                    return true
+                } catch (e: Exception) {
+                    // try the next one
+                }
+            }
+        }
+        openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        return false
+    }
+
+    private fun openSettings(intent: Intent) {
+        try {
+            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+
+    private fun toMap(obj: JSONObject): Map<String, Any?> =
+        obj.keys().asSequence().associateWith { key ->
+            when (val v = obj.get(key)) {
+                JSONObject.NULL -> null
+                is JSONObject -> toMap(v)
+                is JSONArray -> (0 until v.length()).map { v.get(it) }
+                else -> v
+            }
+        }
+
+    companion object {
+        private const val CHANNEL = "lbr/native"
+        private const val ENGINE_ID = "main_engine"
+        private const val REQ_NOTIFICATIONS = 4711
+
+        @Volatile
+        private var pendingAction: JSONObject? = null
+    }
+}

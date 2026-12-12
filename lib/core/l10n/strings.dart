@@ -1,0 +1,268 @@
+import 'package:flutter/widgets.dart';
+
+import '../../app/app_scope.dart';
+
+/// Supported app languages.
+enum AppLanguage {
+  en('en', 'English'),
+  bn('bn', 'বাংলা');
+
+  const AppLanguage(this.code, this.nativeName);
+  final String code;
+  final String nativeName;
+
+  Locale get locale => Locale(code);
+
+  static AppLanguage fromCode(String? code) =>
+      values.firstWhere((l) => l.code == code, orElse: () => AppLanguage.en);
+}
+
+/// Every user-facing string, in English and Bangla.
+///
+/// Typed getters (rather than string keys) mean a missing translation is a
+/// compile error, not a blank label. Use `S.of(context)`.
+class S {
+  const S(this.lang);
+
+  final AppLanguage lang;
+  bool get _bn => lang == AppLanguage.bn;
+
+  static S of(BuildContext context) => AppScope.of(context).strings;
+
+  String _(String en, String bn) => _bn ? bn : en;
+
+  /// Converts ASCII digits to Bangla digits when the UI is in Bangla.
+  String n(Object value) {
+    final s = value.toString();
+    if (!_bn) return s;
+    const bnDigits = '০১২৩৪৫৬৭৮৯';
+    return s.replaceAllMapped(RegExp(r'\d'), (m) => bnDigits[int.parse(m[0]!)]);
+  }
+
+  // ---- app / home --------------------------------------------------------
+  String get appTitle => _('Reminders', 'রিমাইন্ডার');
+  String get newReminder => _('New reminder', 'নতুন রিমাইন্ডার');
+  String get speak => _('Speak', 'বলুন');
+  String get filterAll => _('All', 'সব');
+  String get filterTime => _('Time', 'সময়');
+  String get filterPlaces => _('Places', 'জায়গা');
+  String get filterDone => _('Done', 'সম্পন্ন');
+  String get sectionDue => _('Now', 'এখন');
+  String get sectionUpcoming => _('Upcoming', 'আসছে');
+  String get sectionPlaces => _('Places', 'জায়গা');
+  String get sectionPaused => _('Paused', 'বন্ধ');
+  String get emptyTitle => _('Nothing to remember', 'মনে রাখার কিছু নেই');
+  String get emptyBody => _(
+        'Add a reminder for a time, or for when you arrive at or leave a place.',
+        'কোনো সময়ের জন্য, বা কোথাও পৌঁছালে বা সেখান থেকে বের হলে মনে করাতে রিমাইন্ডার যোগ করুন।',
+      );
+  String get emptyDone => _('Finished reminders show up here.', 'শেষ করা রিমাইন্ডার এখানে দেখা যাবে।');
+  String get clearDone => _('Clear all', 'সব মুছুন');
+  String get swipeDone => _('Done', 'সম্পন্ন');
+  String get swipeDelete => _('Delete', 'মুছুন');
+
+  // ---- actions --------------------------------------------------------------
+  String get done => _('Done', 'সম্পন্ন');
+  String get markDone => _('Mark as done', 'সম্পন্ন করুন');
+  String get skipNext => _('Skip next', 'পরেরটা বাদ দিন');
+  String get snooze => _('Snooze', 'পরে মনে করান');
+  String get edit => _('Edit', 'সম্পাদনা');
+  String get delete => _('Delete', 'মুছুন');
+  String get deleteReminder => _('Delete reminder', 'রিমাইন্ডার মুছুন');
+  String get restore => _('Restore', 'ফিরিয়ে আনুন');
+  String get undo => _('Undo', 'ফেরত');
+  String get save => _('Save', 'সংরক্ষণ');
+  String get cancel => _('Cancel', 'বাতিল');
+  String get add => _('Add', 'যোগ করুন');
+  String get active => _('Active', 'চালু');
+  String deleted(String title) => _('Deleted "$title"', '"$title" মুছে ফেলা হয়েছে');
+  String markedDone(String title) => _('"$title" done', '"$title" সম্পন্ন');
+  String snoozedFor(int minutes) =>
+      _('Snoozed for ${n(minutes)} min', '${n(minutes)} মিনিটের জন্য পিছানো হলো');
+
+  // ---- kinds -----------------------------------------------------------------
+  String get atATime => _('At a time', 'নির্দিষ্ট সময়ে');
+  String get atATimeHint => _('Once, or repeating, with heads-ups before', 'একবার বা বারবার, আগে থেকে সতর্কতাসহ');
+  String get atAPlace => _('At a place', 'কোনো জায়গায়');
+  String get atAPlaceHint => _('When you arrive or leave', 'পৌঁছালে বা বের হলে');
+  String get byVoice => _('Say it', 'মুখে বলুন');
+  String get byVoiceHint => _('"Pay the bill tomorrow at 5 pm"', '"কাল বিকাল ৫টায় বিল দিতে হবে"');
+
+  // ---- editor -------------------------------------------------------------
+  String get editReminder => _('Edit reminder', 'রিমাইন্ডার সম্পাদনা');
+  String get remindMeTo => _('Remind me to…', 'মনে করিয়ে দিন…');
+  String get titleRequired => _('Write what to remember', 'কী মনে রাখতে হবে লিখুন');
+  String get note => _('Note (optional)', 'নোট (ঐচ্ছিক)');
+  String get date => _('Date', 'তারিখ');
+  String get time => _('Time', 'সময়');
+  String get repeat => _('Repeat', 'পুনরাবৃত্তি');
+  String get repeatNever => _('Never', 'কখনো না');
+  String get repeatDaily => _('Every day', 'প্রতিদিন');
+  String get repeatWeekly => _('Every week', 'প্রতি সপ্তাহে');
+  String get repeatMonthly => _('Every month', 'প্রতি মাসে');
+  String get repeatYearly => _('Every year', 'প্রতি বছর');
+  String get headsUps => _('Heads-ups before', 'আগে থেকে মনে করানো');
+  String get headsUpsHint => _(
+        'A notification you can swipe away, e.g. 30 and 10 days before.',
+        'সরিয়ে ফেলা যায় এমন নোটিফিকেশন, যেমন ৩০ ও ১০ দিন আগে।',
+      );
+  String get addHeadsUp => _('Add heads-up', 'সতর্কতা যোগ করুন');
+  String get custom => _('Custom', 'নিজে ঠিক করুন');
+  String get howLongBefore => _('How long before?', 'কতক্ষণ আগে?');
+  String get unitMinutes => _('minutes', 'মিনিট');
+  String get unitHours => _('hours', 'ঘণ্টা');
+  String get unitDays => _('days', 'দিন');
+  String get unitWeeks => _('weeks', 'সপ্তাহ');
+  String get timeInPast => _('That time has already passed', 'সময়টা পার হয়ে গেছে');
+
+  String get place => _('Place', 'জায়গা');
+  String get searchPlace => _('Search for a place', 'জায়গা খুঁজুন');
+  String get searchOffline => _(
+        'Search needs internet. You can still tap the map.',
+        'খুঁজতে ইন্টারনেট লাগবে। ম্যাপে ট্যাপ করেও জায়গা বেছে নিতে পারেন।',
+      );
+  String get noResults => _('No places found', 'কোনো জায়গা পাওয়া যায়নি');
+  String get tapMapHint => _('Tap the map to move the pin.', 'পিন সরাতে ম্যাপে ট্যাপ করুন।');
+  String get useMyLocation => _('My location', 'আমার অবস্থান');
+  String get locationUnavailable => _(
+        'Could not get your location. Tap the map to pick a place.',
+        'আপনার অবস্থান পাওয়া যায়নি। ম্যাপে ট্যাপ করে জায়গা বেছে নিন।',
+      );
+  String get pickPlaceFirst => _('Choose a place on the map first', 'আগে ম্যাপে একটি জায়গা বেছে নিন');
+  String get placeName => _('Place name (optional)', 'জায়গার নাম (ঐচ্ছিক)');
+  String radius(int m) => _('Radius: ${n(m)} m', 'ব্যাসার্ধ: ${n(m)} মিটার');
+  String get whenArrive => _('When I arrive', 'পৌঁছালে');
+  String get whenLeave => _('When I leave', 'বের হলে');
+  String get keepAfterDone => _('Every time', 'প্রতিবার');
+  String get keepAfterDoneHint => _('Keep watching after it is done', 'সম্পন্ন করার পরও চালু থাকবে');
+  String get onlyCertainTimes => _('Only at certain times', 'শুধু নির্দিষ্ট সময়ে');
+  String get onlyCertainTimesHint => _(
+        'Arriving outside these hours waits until they start.',
+        'এই সময়ের বাইরে পৌঁছালে, সময় শুরু হলে মনে করাবে।',
+      );
+  String get from => _('From', 'শুরু');
+  String get to => _('To', 'শেষ');
+  String get everyDay => _('Every day', 'প্রতিদিন');
+  String get weekdaysOnly => _('Weekdays', 'কর্মদিবস');
+
+  // ---- details / cards ----------------------------------------------------
+  String get arriveAt => _('Arrive at', 'পৌঁছালে');
+  String get leave => _('Leave', 'বের হলে');
+  String get dueNow => _('Due now', 'এখনই');
+  String snoozedUntil(String when) => _('Snoozed until $when', '$when পর্যন্ত পিছানো');
+  String get waitingForPlace => _('Waiting for you to get there', 'আপনার পৌঁছানোর অপেক্ষায়');
+  String get waitingToLeave => _('Waiting for you to leave', 'আপনার বের হওয়ার অপেক্ষায়');
+  String headsUpCount(int c) => _('${n(c)} heads-up${c == 1 ? '' : 's'}', '${n(c)}টি সতর্কতা');
+  String completedOn(String when) => _('Done $when', 'সম্পন্ন $when');
+  String metersAway(int m) => _('${n(m)} m away', '${n(m)} মি দূরে');
+  String kmAway(String km) => _('$km km away', '$km কিমি দূরে');
+
+  // ---- relative time ------------------------------------------------------
+  String get today => _('Today', 'আজ');
+  String get tomorrow => _('Tomorrow', 'আগামীকাল');
+  String get yesterday => _('Yesterday', 'গতকাল');
+  String get now => _('now', 'এখন');
+  String inDuration(String d) => _('in $d', '$d পর');
+  String agoDuration(String d) => _('$d ago', '$d আগে');
+  String minutesShort(int v) => _('${n(v)} min', '${n(v)} মিনিট');
+  String hoursShort(int v) => _('${n(v)} h', '${n(v)} ঘণ্টা');
+  String daysShort(int v) => _('${n(v)} d', '${n(v)} দিন');
+  String minutesLong(int v) => _('${n(v)} minute${v == 1 ? '' : 's'}', '${n(v)} মিনিট');
+  String hoursLong(int v) => _('${n(v)} hour${v == 1 ? '' : 's'}', '${n(v)} ঘণ্টা');
+  String daysLong(int v) => _('${n(v)} day${v == 1 ? '' : 's'}', '${n(v)} দিন');
+  String weeksLong(int v) => _('${n(v)} week${v == 1 ? '' : 's'}', '${n(v)} সপ্তাহ');
+  String before(String d) => _('$d before', '$d আগে');
+
+  // ---- notifications (passed to Android) -----------------------------------
+  String get notifTapHint => _('Tap to edit or mark as done', 'সম্পাদনা বা সম্পন্ন করতে ট্যাপ করুন');
+  String comingIn(String d, String when) => _('Coming in $d · $when', 'আর $d বাকি · $when');
+  String arrivedAt(String place) => _('You arrived at $place', 'আপনি $place-এ পৌঁছেছেন');
+  String leftPlace(String place) => _('You left $place', 'আপনি $place থেকে বের হয়েছেন');
+  String get yourPlace => _('your place', 'আপনার জায়গা');
+  String get channelDue => _('Due reminders', 'সময় হওয়া রিমাইন্ডার');
+  String get channelPre => _('Heads-up reminders', 'আগাম রিমাইন্ডার');
+  String get resumeTitle => _('Place reminders paused', 'জায়গার রিমাইন্ডার থেমে আছে');
+  String get resumeBody => _('Tap to start watching your places again', 'আবার চালু করতে ট্যাপ করুন');
+
+  // ---- location status ----------------------------------------------------
+  String get statusWatching => _('Watching your places', 'আপনার জায়গাগুলো দেখা হচ্ছে');
+  String get statusLocationOff => _('Location is off. Tap to turn it on.', 'লোকেশন বন্ধ। চালু করতে ট্যাপ করুন।');
+  String get statusPermission => _('Location permission needed. Tap to allow.', 'লোকেশনের অনুমতি দরকার। অনুমতি দিতে ট্যাপ করুন।');
+  String get statusBlocked => _('Location permission blocked. Tap to open settings.', 'লোকেশনের অনুমতি বন্ধ। সেটিংস খুলতে ট্যাপ করুন।');
+  String get statusUnsupported => _('Place reminders work on Android phones.', 'জায়গার রিমাইন্ডার Android ফোনে কাজ করে।');
+  String get trackingNotifTitle => _('Place reminders on', 'জায়গার রিমাইন্ডার চালু');
+  String get trackingNotifText => _('Watching for the places in your reminders', 'আপনার রিমাইন্ডারের জায়গাগুলো দেখা হচ্ছে');
+
+  // ---- voice ------------------------------------------------------------------
+  String get listening => _('Listening…', 'শুনছি…');
+  String get tapToSpeak => _('Tap the mic and speak', 'মাইকে ট্যাপ করে বলুন');
+  String get voiceExample => _(
+        'Try "Call mom tomorrow at 6 pm"',
+        'বলুন "কাল সন্ধ্যা ৬টায় মাকে ফোন দিতে হবে"',
+      );
+  String get voiceUnavailable => _(
+        'Speech recognition is not available on this phone.',
+        'এই ফোনে কথা চেনার সুবিধা নেই।',
+      );
+  String get voiceNoMic => _('Microphone permission is needed.', 'মাইক্রোফোনের অনুমতি দরকার।');
+  String get voiceHeardNothing => _("Didn't catch that. Try again.", 'বোঝা যায়নি। আবার বলুন।');
+  String get useThis => _('Use this', 'এটা নিন');
+  String get tryAgain => _('Try again', 'আবার চেষ্টা');
+  String get dictate => _('Dictate', 'বলে লিখুন');
+
+  // ---- sharing ------------------------------------------------------------
+  String get findingSharedPlace => _('Finding the shared place…', 'শেয়ার করা জায়গাটি খোঁজা হচ্ছে…');
+  String get sharedPlaceNotFound => _(
+        "Couldn't read the location. Pick it on the map.",
+        'জায়গাটি বোঝা যায়নি। ম্যাপে বেছে নিন।',
+      );
+
+  // ---- settings -----------------------------------------------------------
+  String get settings => _('Settings', 'সেটিংস');
+  String get appearance => _('Appearance', 'চেহারা');
+  String get theme => _('Theme', 'থিম');
+  String get themeLight => _('Light', 'হালকা');
+  String get themeDark => _('Dark', 'গাঢ়');
+  String get themeSystem => _('System', 'সিস্টেম');
+  String get accentColor => _('Accent colour', 'রং');
+  String get language => _('Language', 'ভাষা');
+  String get reminders => _('Reminders', 'রিমাইন্ডার');
+  String get snoozeLength => _('Snooze length', 'কতক্ষণ পিছাবে');
+  String get defaultHeadsUps => _('Default heads-ups for new reminders', 'নতুন রিমাইন্ডারে আগাম সতর্কতা');
+  String get none => _('None', 'নেই');
+  String get reliability => _('Reliability', 'নির্ভরযোগ্যতা');
+  String get reliabilityHint => _(
+        'Phones often stop apps in the background. Fix these so reminders always arrive.',
+        'ফোন প্রায়ই ব্যাকগ্রাউন্ডে অ্যাপ বন্ধ করে দেয়। রিমাইন্ডার যেন সবসময় আসে, এগুলো ঠিক করুন।',
+      );
+  String get allGood => _('All set', 'সব ঠিক আছে');
+  String get fix => _('Fix', 'ঠিক করুন');
+  String get open => _('Open', 'খুলুন');
+  String get checkNotifications => _('Notifications allowed', 'নোটিফিকেশন চালু');
+  String get checkExactAlarms => _('Exact alarms allowed', 'সঠিক সময়ে অ্যালার্ম');
+  String get checkLocation => _('Location allowed', 'লোকেশনের অনুমতি');
+  String get checkLocationService => _('Location turned on', 'লোকেশন চালু');
+  String get checkBattery => _('No battery restrictions', 'ব্যাটারি সীমাবদ্ধতা নেই');
+  String get checkAutostart => _('Autostart (Xiaomi and others)', 'অটোস্টার্ট (শাওমি ইত্যাদি)');
+  String get checkAutostartHint => _(
+        'Turn on Autostart for this app so it can restart after a reboot.',
+        'রিবুটের পর অ্যাপ চালু হতে অটোস্টার্ট চালু করুন।',
+      );
+  String get offline => _('Offline', 'অফলাইন');
+  String get offlineInfo => _(
+        'Reminders, alarms and place detection run on the phone. Place detection uses GPS, so it works without mobile data. Map areas you have opened are saved for offline use.',
+        'রিমাইন্ডার, অ্যালার্ম আর জায়গা শনাক্তকরণ ফোনেই চলে। জায়গা শনাক্ত করতে GPS ব্যবহার হয়, তাই মোবাইল ডেটা ছাড়াও কাজ করে। যে ম্যাপ এলাকা খুলেছেন তা অফলাইনে ব্যবহারের জন্য রাখা থাকে।',
+      );
+  String get gpsOnly => _('Use GPS only', 'শুধু GPS ব্যবহার করুন');
+  String get gpsOnlyHint => _(
+        "Don't rely on Google location services. Uses a bit more battery.",
+        'গুগল লোকেশন সার্ভিসের উপর নির্ভর করবে না। একটু বেশি ব্যাটারি লাগে।',
+      );
+  String get about => _('About', 'সম্পর্কে');
+  String get mapAttribution => _('Map data © OpenStreetMap contributors', 'ম্যাপ ডেটা © OpenStreetMap contributors');
+  String get widgetHint => _(
+        'Add the Reminders widget to your home screen for quick add and voice add.',
+        'দ্রুত যোগ করতে হোম স্ক্রিনে রিমাইন্ডার উইজেট যোগ করুন।',
+      );
+  String get widgetNothing => _('Nothing coming up', 'আপাতত কিছু নেই');
+}
