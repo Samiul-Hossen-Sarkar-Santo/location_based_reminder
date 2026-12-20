@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,4 +17,6 @@ Future<void> main() async {
   await services.engine.start();
   services.monitor.sync(requestPermission: false);
   runApp(ReminderApp(services: services));
+  // Consent form (EEA/UK/CH only) and ad SDK setup. Never shows an ad.
+  unawaited(services.ads.start());
 }

@@ -1,5 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/ads/ads_service.dart';
 import '../core/l10n/formatters.dart';
 import '../core/l10n/strings.dart';
 import '../core/platform/native_bridge.dart';
@@ -22,6 +23,7 @@ class AppServices {
     required this.monitor,
     required this.placeSearch,
     required this.sharedPlaces,
+    required this.ads,
   });
 
   final SharedPreferences prefs;
@@ -32,6 +34,7 @@ class AppServices {
   final LocationMonitor monitor;
   final PlaceSearch placeSearch;
   final SharedPlaceResolver sharedPlaces;
+  final AdsService ads;
 
   S get strings => settings.strings;
   Formatters get format => Formatters(strings);
@@ -57,11 +60,13 @@ class AppServices {
       monitor: monitor,
       placeSearch: search,
       sharedPlaces: SharedPlaceResolver(search: search),
+      ads: AdsService(prefs),
     );
   }
 
   void dispose() {
     monitor.dispose();
     engine.dispose();
+    ads.dispose();
   }
 }

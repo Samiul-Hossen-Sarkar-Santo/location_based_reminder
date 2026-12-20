@@ -265,4 +265,28 @@ class S {
         'দ্রুত যোগ করতে হোম স্ক্রিনে রিমাইন্ডার উইজেট যোগ করুন।',
       );
   String get widgetNothing => _('Nothing coming up', 'আপাতত কিছু নেই');
+
+  // ---- support / ads -----------------------------------------------------
+  String get supportApp => _('Support the app', 'অ্যাপটিকে সাপোর্ট করুন');
+  String get supportAppHint => _('Watch one short ad, only if you want to', 'চাইলে একটি ছোট বিজ্ঞাপন দেখুন');
+  String get supportTitle => _('Support the app', 'অ্যাপটিকে সাপোর্ট করুন');
+  String get supportBody => _(
+        'Reminders is free and has no ads anywhere else. If you want to help, you can watch one short video ad from Google. It is completely optional.',
+        'রিমাইন্ডার বিনামূল্যে, আর অন্য কোথাও কোনো বিজ্ঞাপন নেই। সাহায্য করতে চাইলে গুগলের একটি ছোট ভিডিও বিজ্ঞাপন দেখতে পারেন। এটি সম্পূর্ণ ঐচ্ছিক।',
+      );
+  String get watchAd => _('Watch ad', 'বিজ্ঞাপন দেখুন');
+  String get notNow => _('Not now', 'এখন না');
+  String get supportThanksTitle => _('Thank you!', 'ধন্যবাদ!');
+  String get supportThanksBody => _(
+        'That really helps keep the app going.',
+        'এতে অ্যাপটি চালিয়ে যেতে সত্যিই সাহায্য হয়।',
+      );
+  String supportThanksCount(int count) =>
+      _('You have given ${n(count)} "Thank you"${count == 1 ? '' : 's'} so far.', 'আপনি এ পর্যন্ত ${n(count)} বার "ধন্যবাদ" দিয়েছেন।');
+  String get supportUnavailable => _(
+        "No ad is available right now. Please try again later.",
+        'এই মুহূর্তে কোনো বিজ্ঞাপন নেই। পরে আবার চেষ্টা করুন।',
+      );
+  String get privacyChoices => _('Privacy choices', 'গোপনীয়তা পছন্দ');
+  String get privacyChoicesHint => _('Change how ads may use your data', 'বিজ্ঞাপন আপনার ডেটা কীভাবে ব্যবহার করবে তা বদলান');
 }

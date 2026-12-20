@@ -1,3 +1,10 @@
+// AdMob App IDs. Debug builds use Google's public test App ID. Put the real
+// one from AdMob (ca-app-pub-3725299020428144~...) in admobAppIdRelease; the
+// ad unit IDs live in lib/core/ads/ad_config.dart. Until it is set, release
+// builds fall back to the test App ID and show no ads.
+val admobAppIdTest = "ca-app-pub-3940256099942544~3347511713"
+val admobAppIdRelease = ""
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -27,6 +34,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["admobAppId"] = admobAppIdTest
     }
 
     buildTypes {
@@ -34,6 +42,9 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            if (admobAppIdRelease.isNotEmpty()) {
+                manifestPlaceholders["admobAppId"] = admobAppIdRelease
+            }
         }
     }
 }

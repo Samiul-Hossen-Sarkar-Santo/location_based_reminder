@@ -5,6 +5,7 @@ import '../../../core/l10n/strings.dart';
 import '../../../core/settings/settings_store.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../editor/widgets/heads_up_editor.dart';
+import '../../support/support_sheet.dart';
 import 'reliability_card.dart';
 
 /// Appearance, language, reminder defaults, reliability and offline info.
@@ -137,6 +138,29 @@ class SettingsScreen extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(Icons.map_outlined, color: scheme.primary),
                 title: Text(s.mapAttribution),
+              ),
+              ListenableBuilder(
+                listenable: app.ads,
+                builder: (context, _) => Column(
+                  children: [
+                    if (app.ads.ready)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(Icons.favorite_border, color: scheme.primary),
+                        title: Text(s.supportApp),
+                        subtitle: Text(s.supportAppHint),
+                        onTap: () => showSupportSheet(context),
+                      ),
+                    if (app.ads.privacyOptionsRequired)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(Icons.privacy_tip_outlined, color: scheme.primary),
+                        title: Text(s.privacyChoices),
+                        subtitle: Text(s.privacyChoicesHint),
+                        onTap: app.ads.showPrivacyOptions,
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
