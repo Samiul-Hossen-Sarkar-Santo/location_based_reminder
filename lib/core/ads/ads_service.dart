@@ -9,9 +9,8 @@ import 'ad_config.dart';
 /// What happened when the user chose to watch a support ad.
 enum SupportAdResult { rewarded, dismissed, unavailable }
 
-/// Opt-in rewarded ads and the Google consent (UMP) flow.
-///
-/// Nothing here runs on its own: no ad is loaded or shown unless the user
+/// Ads and the Google consent (UMP) flow: a small banner under the home list
+/// ([HomeBannerAd]) and an opt-in rewarded ad that only plays after the user
 /// opens "Support the app" and taps "Watch ad".
 class AdsService extends ChangeNotifier {
   AdsService(this._prefs);
@@ -23,8 +22,11 @@ class AdsService extends ChangeNotifier {
   bool _canRequestAds = false;
   bool _privacyOptionsRequired = false;
 
-  /// True once consent allows ads and the SDK is initialised.
+  /// True when the "Support the app" rewarded ad can be offered.
   bool get ready => _canRequestAds && AdConfig.rewardedUnitId != null;
+
+  /// True once consent allows ads and the SDK is initialised.
+  bool get canShowAds => _canRequestAds && _sdkReady;
 
   /// Show the "Privacy choices" entry (EEA, UK and Switzerland users).
   bool get privacyOptionsRequired => _privacyOptionsRequired;

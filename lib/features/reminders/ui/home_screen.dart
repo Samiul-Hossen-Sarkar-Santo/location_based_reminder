@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/app_scope.dart';
+import '../../../core/ads/home_banner_ad.dart';
 import '../../../core/l10n/strings.dart';
 import '../../location/ui/location_status_banner.dart';
 import '../../settings/ui/settings_screen.dart';
@@ -60,6 +61,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
+      bottomNavigationBar: HomeBannerAd(ads: app.ads),
       body: ListenableBuilder(
         listenable: Listenable.merge([app.store, app.engine, app.monitor]),
         builder: (context, _) {
