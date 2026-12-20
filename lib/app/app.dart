@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../core/l10n/strings.dart';
-import '../core/settings/settings_store.dart';
 import '../features/reminders/ui/home_screen.dart';
 import 'action_router.dart';
 import 'app_scope.dart';
@@ -58,13 +57,12 @@ class _ReminderAppState extends State<ReminderApp> with WidgetsBindingObserver {
         listenable: _services.settings,
         builder: (context, _) {
           final settings = _services.settings;
-          final seed = accentColors[settings.accentIndex];
           return MaterialApp(
             navigatorKey: _navigatorKey,
             debugShowCheckedModeBanner: false,
             onGenerateTitle: (_) => settings.strings.appTitle,
-            theme: buildTheme(seed, Brightness.light),
-            darkTheme: buildTheme(seed, Brightness.dark),
+            theme: buildTheme(Brightness.light),
+            darkTheme: buildTheme(Brightness.dark),
             themeMode: settings.themeMode,
             locale: settings.language.locale,
             supportedLocales: [for (final l in AppLanguage.values) l.locale],

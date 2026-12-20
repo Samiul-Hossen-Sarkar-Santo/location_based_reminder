@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/app_scope.dart';
-import '../../../core/ads/home_banner_ad.dart';
+import '../../../core/ads/banner_ad_slot.dart';
 import '../../../core/l10n/strings.dart';
+import '../../../core/widgets/app_mark.dart';
+import '../../location/domain/geofence_evaluator.dart';
 import '../../location/ui/location_status_banner.dart';
 import '../../settings/ui/settings_screen.dart';
-import '../../voice/ui/voice_sheet.dart';
+import '../domain/reminder_timing.dart';
 import '../model/reminder.dart';
 import 'home_sections.dart';
 import 'reminder_actions.dart';
+import 'reminder_text.dart';
 import 'widgets/new_reminder_sheet.dart';
 import 'widgets/reminder_card.dart';
 import 'widgets/reminder_sheet.dart';
@@ -27,41 +30,48 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final s = S.of(context);
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: Text(s.appTitle),
+        toolbarHeight: 72,
+        titleSpacing: 20,
+        title: Row(
+          children: [
+            const AppMark(size: 34),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                s.appTitle,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.headlineLarge,
+              ),
+            ),
+          ],
+        ),
         actions: [
-          IconButton(
+          IconButton.filled(
             tooltip: s.settings,
+            style: IconButton.styleFrom(
+              backgroundColor: scheme.surfaceContainerHigh,
+              foregroundColor: scheme.onSurface,
+              fixedSize: const Size(48, 48),
+            ),
             icon: const Icon(Icons.tune),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 16),
         ],
       ),
-      floatingActionButton: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FloatingActionButton(
-            heroTag: 'voice',
-            tooltip: s.byVoice,
-            backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-            foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
-            onPressed: () => startVoiceReminder(context),
-            child: const Icon(Icons.mic_none),
-          ),
-          const SizedBox(width: 12),
-          FloatingActionButton.extended(
-            heroTag: 'new',
-            onPressed: () => showNewReminderSheet(context),
-            icon: const Icon(Icons.add),
-            label: Text(s.newReminder),
-          ),
-        ],
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'new',
+        onPressed: () => showNewReminderSheet(context),
+        icon: const Icon(Icons.add),
+        label: Text(s.newReminder),
       ),
-      bottomNavigationBar: HomeBannerAd(ads: app.ads),
+      // No banner on the main "All" list; one sits under Time, Places and Done.
+      bottomNavigationBar: _filter == HomeFilter.all ? null : BannerAdSlot(ads: app.ads),
       body: ListenableBuilder(
         listenable: Listenable.merge([app.store, app.engine, app.monitor]),
         builder: (context, _) {
@@ -74,7 +84,9 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: sections.isEmpty
                     ? _EmptyState(doneTab: _filter == HomeFilter.done)
-                    : _SectionList(sections: sections, now: now),
+                    : _filter == HomeFilter.done
+                        ? _SectionList(sections: sections, now: now)
+                        : _TonalList(sections: sections, now: now),
               ),
             ],
           );
@@ -100,10 +112,10 @@ class _FilterBar extends StatelessWidget {
       HomeFilter.done: s.filterDone,
     };
     return SizedBox(
-      height: 52,
+      height: 60,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
         children: [
           for (final e in labels.entries) ...[
             ChoiceChip(
@@ -152,7 +164,7 @@ class _SectionList extends StatelessWidget {
       ));
       for (final r in entry.value) {
         children.add(Padding(
-          padding: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.only(bottom: 8),
           child: ReminderCard(
             reminder: r,
             now: now,
@@ -165,8 +177,102 @@ class _SectionList extends StatelessWidget {
       }
     }
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 120),
       children: children,
+    );
+  }
+}
+
+/// The Tonal home list: what is due as peach hero cards, then the next time
+/// reminder and the nearest place reminder as two big tiles, then everything
+/// else in one shared card.
+class _TonalList extends StatelessWidget {
+  const _TonalList({required this.sections, required this.now});
+
+  final Map<HomeSection, List<Reminder>> sections;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final f = app.format;
+    final pos = app.monitor.lastPosition;
+    double? away(Reminder r) =>
+        pos == null || !r.hasPlace ? null : GeofenceEvaluator.distanceMeters(r, pos.latitude, pos.longitude);
+
+    final due = sections[HomeSection.due] ?? const <Reminder>[];
+    final upcoming = sections[HomeSection.upcoming] ?? const <Reminder>[];
+    final places = [...?sections[HomeSection.places]];
+    if (pos != null) {
+      places.sort((a, b) => (away(a) ?? double.infinity).compareTo(away(b) ?? double.infinity));
+    }
+    final paused = sections[HomeSection.paused] ?? const <Reminder>[];
+
+    // Two tiles: one of each kind when there is one; otherwise the next two.
+    final tiles = <Reminder>[
+      if (upcoming.isNotEmpty) upcoming.first,
+      if (places.isNotEmpty) places.first,
+    ];
+    for (final r in [...upcoming, ...places]) {
+      if (tiles.length >= 2) break;
+      if (!tiles.contains(r)) tiles.add(r);
+    }
+    final rest = [
+      for (final r in [...upcoming, ...places]) if (!tiles.contains(r)) r,
+      ...paused,
+    ];
+
+    Widget card(Reminder r, {bool grouped = false}) => ReminderCard(
+          reminder: r,
+          now: now,
+          grouped: grouped,
+          onTap: () => showReminderSheet(context, r.id),
+          onDone: () => ReminderActions.done(context, r),
+          onDelete: () => ReminderActions.delete(context, r),
+          onSnooze: r.isTime ? () => ReminderActions.snooze(context, r) : null,
+        );
+
+    Widget tile(Reminder r) {
+      final String? fact;
+      final String caption;
+      if (r.isTime) {
+        final next = r.nextFire(now);
+        fact = next == null ? null : f.time(next);
+        caption = next == null || f.dayLabel(next, now: now) == f.s.today ? '' : f.dayLabel(next, now: now);
+      } else {
+        final d = away(r);
+        fact = d == null ? null : f.compactDistance(d);
+        caption = ReminderText(f).trigger(r);
+      }
+      return ReminderTile(reminder: r, keyFact: fact, caption: caption, onTap: () => showReminderSheet(context, r.id));
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 120),
+      children: [
+        for (final r in due) Padding(padding: const EdgeInsets.only(bottom: 8), child: card(r)),
+        if (tiles.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: tile(tiles.first)),
+                  const SizedBox(width: 8),
+                  Expanded(child: tiles.length > 1 ? tile(tiles[1]) : const SizedBox.shrink()),
+                ],
+              ),
+            ),
+          ),
+        if (rest.isNotEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(children: [for (final r in rest) card(r, grouped: true)]),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -180,14 +286,14 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 12, 0, 8),
+      padding: const EdgeInsets.fromLTRB(4, 10, 0, 8),
       child: Row(
         children: [
           Text(
-            title.toUpperCase(),
+            title,
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.primary,
-                  letterSpacing: 0.8,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
           ),
@@ -217,7 +323,7 @@ class _EmptyState extends StatelessWidget {
             Container(
               width: 96,
               height: 96,
-              decoration: BoxDecoration(color: scheme.primaryContainer, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(32)),
               child: Icon(
                 doneTab ? Icons.task_alt : Icons.notifications_none,
                 size: 44,
@@ -226,7 +332,7 @@ class _EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             if (!doneTab)
-              Text(s.emptyTitle, style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
+              Text(s.emptyTitle, style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
             const SizedBox(height: 8),
             Text(
               doneTab ? s.emptyDone : s.emptyBody,

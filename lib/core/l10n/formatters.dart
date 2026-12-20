@@ -77,6 +77,11 @@ class Formatters {
     return [for (var i = 0; i < 7; i++) f.format(DateTime(2024, 1, 1 + i))];
   }
 
+  /// "350 m" / "2.1 km": the key fact on place tiles.
+  String compactDistance(double meters) => meters >= 1000
+      ? s.km(s.n((meters / 1000).toStringAsFixed(1)))
+      : s.meters(meters.round());
+
   String distance(double meters) => meters >= 1000
       ? s.kmAway(s.n((meters / 1000).toStringAsFixed(1)))
       : s.metersAway(meters.round());

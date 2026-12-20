@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../app/app_scope.dart';
+import '../../../app/theme.dart';
 import '../../../core/l10n/strings.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../location/ui/map_picker.dart';
@@ -55,6 +56,7 @@ class PlaceSection extends StatelessWidget {
     final app = AppScope.of(context);
     final s = S.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final tone = TonalColors.of(context).place;
     final pos = app.monitor.lastPosition;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -94,31 +96,68 @@ class PlaceSection extends StatelessWidget {
               decoration: InputDecoration(labelText: s.placeName, prefixIcon: const Icon(Icons.label_outline)),
             ),
             const SizedBox(height: 16),
-            Text(s.radius(radius.round()), style: Theme.of(context).textTheme.titleSmall),
-            Slider(
-              value: radius,
-              min: 50,
-              max: 1000,
-              divisions: 19,
-              label: s.radius(radius.round()),
-              onChanged: onRadiusChanged,
+            // "Radius" with the value set big, as in the design.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(child: Text(s.radiusLabel, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+                  Text(
+                    s.meters(radius.round()),
+                    style: TextStyle(
+                      fontFamily: kDisplayFont,
+                      fontFamilyFallback: kFontFallback,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: tone.accent,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                activeTrackColor: tone.accent,
+                inactiveTrackColor: scheme.surfaceContainerHigh,
+                thumbColor: tone.accent,
+                overlayColor: tone.accent.withValues(alpha: 0.12),
+                trackHeight: 8,
+              ),
+              child: Slider(
+                value: radius,
+                min: 50,
+                max: 1000,
+                divisions: 19,
+                label: s.radius(radius.round()),
+                onChanged: onRadiusChanged,
+              ),
             ),
           ],
         ),
         const SizedBox(height: 12),
         SectionCard(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
           children: [
-            SegmentedButton<TriggerType>(
-              segments: [
-                ButtonSegment(value: TriggerType.arrive, icon: const Icon(Icons.login), label: Text(s.whenArrive)),
-                ButtonSegment(value: TriggerType.leave, icon: const Icon(Icons.logout), label: Text(s.whenLeave)),
+            Row(
+              children: [
+                for (final t in TriggerType.values) ...[
+                  if (t != TriggerType.values.first) const SizedBox(width: 6),
+                  Expanded(
+                    child: _TriggerOption(
+                      label: t == TriggerType.arrive ? s.whenArrive : s.whenLeave,
+                      selected: trigger == t,
+                      tone: tone,
+                      onTap: () => onTriggerChanged(t),
+                    ),
+                  ),
+                ],
               ],
-              selected: {trigger},
-              onSelectionChanged: (v) => onTriggerChanged(v.first),
             ),
             const SizedBox(height: 4),
             SwitchListTile(
-              contentPadding: EdgeInsets.zero,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
               title: Text(s.keepAfterDone),
               subtitle: Text(s.keepAfterDoneHint),
               value: repeat,
@@ -128,6 +167,51 @@ class PlaceSection extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// One half of the "When I arrive / When I leave" pair: a pill that fills
+/// with the place colour when chosen.
+class _TriggerOption extends StatelessWidget {
+  const _TriggerOption({required this.label, required this.selected, required this.tone, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final KindTone tone;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final field = Theme.of(context).inputDecorationTheme.fillColor ?? scheme.surfaceContainerHigh;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? tone.container : field,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            height: 48,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? tone.onContainer : scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

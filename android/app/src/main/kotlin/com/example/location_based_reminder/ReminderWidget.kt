@@ -26,6 +26,7 @@ class ReminderWidget : AppWidgetProvider() {
         fun updateAll(ctx: Context) {
             val manager = AppWidgetManager.getInstance(ctx)
             val ids = manager.getAppWidgetIds(ComponentName(ctx, ReminderWidget::class.java))
+            NowWidget.updateAll(ctx)
             if (ids.isEmpty()) return
             val views = build(ctx)
             ids.forEach { manager.updateAppWidget(it, views) }
@@ -34,7 +35,7 @@ class ReminderWidget : AppWidgetProvider() {
         private fun build(ctx: Context): RemoteViews {
             val views = RemoteViews(ctx.packageName, R.layout.reminder_widget)
             val data = NativeStore.widget(ctx)
-            views.setTextViewText(R.id.widget_header, data?.optString("header") ?: "Reminders")
+            views.setTextViewText(R.id.widget_header, data?.optString("header") ?: "Up next")
             val items = data?.optJSONArray("items")
             val count = items?.length() ?: 0
             rows.forEachIndexed { i, (row, title, sub) ->
@@ -42,7 +43,18 @@ class ReminderWidget : AppWidgetProvider() {
                     val item = items!!.getJSONObject(i)
                     views.setViewVisibility(row, View.VISIBLE)
                     views.setTextViewText(title, item.optString("title"))
-                    views.setTextViewText(sub, item.optString("sub"))
+                    val fact = item.optString("fact")
+                    views.setTextViewText(sub, fact)
+                    views.setViewVisibility(sub, if (fact.isEmpty()) View.GONE else View.VISIBLE)
+                    // Tonal: each kind of reminder owns a colour.
+                    val (bg, ink) = when (item.optString("tone")) {
+                        "now" -> R.drawable.widget_row_now to R.color.widget_now_ink
+                        "place" -> R.drawable.widget_row_place to R.color.widget_place_ink
+                        else -> R.drawable.widget_row_time to R.color.widget_time_ink
+                    }
+                    views.setInt(row, "setBackgroundResource", bg)
+                    views.setTextColorRes(ctx, title, ink)
+                    views.setTextColorRes(ctx, sub, ink)
                     views.setOnClickPendingIntent(
                         row,
                         Notifier.openIntent(ctx, "open", item.optString("rid"), 9100 + i),

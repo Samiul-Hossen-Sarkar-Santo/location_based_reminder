@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Tonal "Up next" widget: app mark + title, voice and add buttons, then up
+     to three one-line rows coloured by kind, the key fact on the right. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -11,57 +13,71 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="2dp">
+
+        <ImageView
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_marginEnd="8dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/widget_mark" />
 
         <TextView
             android:id="@+id/widget_header"
+            style="@style/WidgetDisplay"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Reminders"
-            android:textColor="#17231F"
-            android:textSize="17sp"
-            android:textStyle="bold" />
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="Up next"
+            android:textColor="@color/widget_ink"
+            android:textSize="20sp" />
 
         <ImageView
             android:id="@+id/widget_voice"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:layout_marginEnd="8dp"
-            android:background="@drawable/widget_button_bg"
-            android:contentDescription="Voice"
-            android:padding="8dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/widget_voice_bg"
+            android:contentDescription="Add by voice"
+            android:padding="10dp"
             android:src="@drawable/ic_widget_mic" />
 
         <ImageView
             android:id="@+id/widget_add"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:background="@drawable/widget_button_bg"
-            android:contentDescription="New"
-            android:padding="8dp"
+            android:contentDescription="New reminder"
+            android:padding="10dp"
             android:src="@drawable/ic_widget_add" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/widget_empty"
+        style="@style/WidgetBody"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
+        android:paddingStart="8dp"
         android:text="Nothing coming up"
-        android:textColor="#5A6B65"
+        android:textColor="@color/widget_muted"
         android:textSize="14sp" />
 
     <LinearLayout android:id="@+id/row1" style="@style/WidgetRow">
         <TextView android:id="@+id/row1_title" style="@style/WidgetRowTitle" />
-        <TextView android:id="@+id/row1_sub" style="@style/WidgetRowSub" />
+        <TextView android:id="@+id/row1_sub" style="@style/WidgetRowFact" />
     </LinearLayout>
     <LinearLayout android:id="@+id/row2" style="@style/WidgetRow">
         <TextView android:id="@+id/row2_title" style="@style/WidgetRowTitle" />
-        <TextView android:id="@+id/row2_sub" style="@style/WidgetRowSub" />
+        <TextView android:id="@+id/row2_sub" style="@style/WidgetRowFact" />
     </LinearLayout>
     <LinearLayout android:id="@+id/row3" style="@style/WidgetRow">
         <TextView android:id="@+id/row3_title" style="@style/WidgetRowTitle" />
-        <TextView android:id="@+id/row3_sub" style="@style/WidgetRowSub" />
+        <TextView android:id="@+id/row3_sub" style="@style/WidgetRowFact" />
     </LinearLayout>
 </LinearLayout>

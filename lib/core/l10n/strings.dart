@@ -131,6 +131,10 @@ class S {
   String get pickPlaceFirst => _('Choose a place on the map first', 'আগে ম্যাপে একটি জায়গা বেছে নিন');
   String get placeName => _('Place name (optional)', 'জায়গার নাম (ঐচ্ছিক)');
   String radius(int m) => _('Radius: ${n(m)} m', 'ব্যাসার্ধ: ${n(m)} মিটার');
+  String get radiusLabel => _('Radius', 'ব্যাসার্ধ');
+  String meters(int m) => _('${n(m)} m', '${n(m)} মি');
+  String km(String km) => _('$km km', '$km কিমি');
+  String get upNext => _('Up next', 'এরপর');
   String get whenArrive => _('When I arrive', 'পৌঁছালে');
   String get whenLeave => _('When I leave', 'বের হলে');
   String get keepAfterDone => _('Every time', 'প্রতিবার');
@@ -230,6 +234,7 @@ class S {
   String get snoozeLength => _('Snooze length', 'কতক্ষণ পিছাবে');
   String get defaultHeadsUps => _('Default heads-ups for new reminders', 'নতুন রিমাইন্ডারে আগাম সতর্কতা');
   String get none => _('None', 'নেই');
+  String get defaultHeadsUpsShort => _('Default heads-ups', 'আগাম সতর্কতা');
   String get reliability => _('Reliability', 'নির্ভরযোগ্যতা');
   String get reliabilityHint => _(
         'Phones often stop apps in the background. Fix these so reminders always arrive.',

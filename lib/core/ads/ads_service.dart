@@ -10,7 +10,7 @@ import 'ad_config.dart';
 enum SupportAdResult { rewarded, dismissed, unavailable }
 
 /// Ads and the Google consent (UMP) flow: a small banner under the home list
-/// ([HomeBannerAd]) and an opt-in rewarded ad that only plays after the user
+/// ([BannerAdSlot], in Settings and under the filtered lists) and an opt-in rewarded ad that only plays after the user
 /// opens "Support the app" and taps "Watch ad".
 class AdsService extends ChangeNotifier {
   AdsService(this._prefs);

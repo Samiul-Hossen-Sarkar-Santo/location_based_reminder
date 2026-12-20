@@ -140,20 +140,46 @@ class ReminderEngine extends ChangeNotifier {
         .toList()
       ..sort((a, b) => a.nextFire(t)!.compareTo(b.nextFire(t)!));
     final places = reminders.where((r) => store.watchedPlaces.contains(r));
+    // Short key fact shown on the right of a widget row and set huge on the
+    // "Now" widget: a time today, else the weekday.
+    String when(DateTime d) => d.year == t.year && d.month == t.month && d.day == t.day ? f.time(d) : f.weekdayInitials()[d.weekday - 1];
+    String place(Reminder r) => r.placeName.isNotEmpty ? r.placeName : s.yourPlace;
     final items = <Map<String, String>>[
-      for (final r in due) {'rid': r.id, 'title': r.title, 'sub': s.dueNow},
-      for (final r in upcoming) {'rid': r.id, 'title': r.title, 'sub': f.dateTime(r.nextFire(t)!, now: t)},
+      for (final (i, r) in due.indexed)
+        {
+          'rid': r.id,
+          // Only the most urgent row is peach; other due rows keep their
+          // kind's colour, so the widget stays colour-coded as designed.
+          'tone': i == 0 ? 'now' : (r.isTime ? 'time' : 'place'),
+          'title': r.title,
+          'sub': s.dueNow,
+          'fact': r.isTime ? f.time(r.dueOccurrence(t) ?? r.dueAt!) : '',
+          'caption': r.isTime ? s.dueNow : place(r),
+        },
+      for (final r in upcoming)
+        {
+          'rid': r.id,
+          'tone': 'time',
+          'title': r.title,
+          'sub': f.dateTime(r.nextFire(t)!, now: t),
+          'fact': when(r.nextFire(t)!),
+          'caption': f.dayLabel(r.nextFire(t)!, now: t),
+        },
       for (final r in places)
         {
           'rid': r.id,
+          'tone': 'place',
           'title': r.title,
-          'sub': '${r.trigger == TriggerType.arrive ? s.arriveAt : s.leave}: '
-              '${r.placeName.isNotEmpty ? r.placeName : s.yourPlace}',
+          'sub': '${r.trigger == TriggerType.arrive ? s.arriveAt : s.leave}: ${place(r)}',
+          'fact': '',
+          'caption': place(r),
         },
     ];
     return {
-      'header': s.appTitle,
+      'header': s.upNext,
       'empty': s.widgetNothing,
+      'nowLabel': s.sectionDue,
+      'nextLabel': s.upNext,
       'items': items.take(3).toList(),
     };
   }

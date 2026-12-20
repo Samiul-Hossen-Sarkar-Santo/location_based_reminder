@@ -4,10 +4,12 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'ad_config.dart';
 import 'ads_service.dart';
 
-/// A standard 320x50 banner. Takes no space until an ad has loaded, and none
-/// at all when ads are not allowed (no consent yet, or no release unit ID).
-class HomeBannerAd extends StatelessWidget {
-  const HomeBannerAd({super.key, required this.ads});
+/// A standard 320x50 banner, shown at the bottom of Settings and of the
+/// Time / Places / Done lists, never on the main "All" list. Takes no space until an ad has
+/// loaded, and none at all when ads are not allowed (no consent yet, or no
+/// release unit ID).
+class BannerAdSlot extends StatelessWidget {
+  const BannerAdSlot({super.key, required this.ads});
 
   final AdsService ads;
 

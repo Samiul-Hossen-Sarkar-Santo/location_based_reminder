@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tonal widget colours. values-night holds the dark set, so widgets follow the system theme. -->
+<resources>
+    <color name="widget_surface">#FF121417</color>
+    <color name="widget_ink">#FFECEEF1</color>
+    <color name="widget_muted">#FF9AA3AE</color>
+    <color name="widget_add_bg">#FFECEEF1</color>
+    <color name="widget_on_add">#FF121417</color>
+    <color name="widget_row_neutral">#FF262A30</color>
+    <color name="widget_time_container">#FF23345F</color>
+    <color name="widget_time_ink">#FFDCE6FF</color>
+    <color name="widget_time_accent">#FFB9CCFF</color>
+    <color name="widget_place_container">#FF1B3D2C</color>
+    <color name="widget_place_ink">#FFD3F0DF</color>
+    <color name="widget_place_accent">#FF9FD9B8</color>
+    <color name="widget_now_container">#FF4A2618</color>
+    <color name="widget_now_ink">#FFFFD5C2</color>
+    <color name="widget_now_label">#FFFFB596</color>
+</resources>

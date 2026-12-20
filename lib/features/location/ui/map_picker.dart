@@ -29,10 +29,11 @@ class MapPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    // The design's geofence green, on the map in both themes.
+    const ring = Color(0xFF2E8B57);
     final p = point;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(20),
       child: SizedBox(
         height: height,
         child: FlutterMap(
@@ -58,8 +59,8 @@ class MapPicker extends StatelessWidget {
                     point: p,
                     radius: radiusMeters,
                     useRadiusInMeter: true,
-                    color: scheme.primary.withValues(alpha: 0.18),
-                    borderColor: scheme.primary,
+                    color: ring.withValues(alpha: 0.16),
+                    borderColor: ring,
                     borderStrokeWidth: 2,
                   ),
                 ],
@@ -69,10 +70,17 @@ class MapPicker extends StatelessWidget {
                 markers: [
                   Marker(
                     point: p,
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.topCenter,
-                    child: Icon(Icons.location_pin, size: 44, color: scheme.error),
+                    width: 26,
+                    height: 26,
+                    child: Container(
+                      decoration: const BoxDecoration(color: Color(0xFF11402A), shape: BoxShape.circle),
+                      alignment: Alignment.center,
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: const BoxDecoration(color: Color(0xFFCDEBD9), shape: BoxShape.circle),
+                      ),
+                    ),
                   ),
                 ],
               ),

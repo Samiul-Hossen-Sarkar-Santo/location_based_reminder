@@ -101,32 +101,36 @@ class _ReliabilityCardState extends State<ReliabilityCard> with WidgetsBindingOb
     final allOk = checks.every((c) => c.ok);
     final scheme = Theme.of(context).colorScheme;
 
-    return SectionCard(
+    return RowGroup(
       title: s.reliability,
-      subtitle: allOk ? s.allGood : s.reliabilityHint,
-      children: [
+      rows: [
+        SettingsRow(label: allOk ? s.allGood : s.reliabilityHint),
         for (final c in checks)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
+          SettingsRow(
             leading: Icon(
               c.manual
                   ? Icons.rocket_launch_outlined
                   : c.ok
                       ? Icons.check_circle
                       : Icons.error_outline,
+              size: 20,
               color: c.manual
-                  ? scheme.primary
+                  ? scheme.onSurfaceVariant
                   : c.ok
-                      ? scheme.success
+                      ? TonalColors.of(context).place.accent
                       : scheme.error,
             ),
-            title: Text(c.label),
-            subtitle: c.hint != null ? Text(c.hint!) : null,
+            label: c.label,
+            hint: c.hint,
             trailing: c.manual
                 ? TextButton(onPressed: c.fix, child: Text(s.open))
                 : c.ok
                     ? null
-                    : FilledButton.tonal(onPressed: c.fix, child: Text(s.fix)),
+                    : FilledButton(
+                        style: FilledButton.styleFrom(minimumSize: const Size(0, 36)),
+                        onPressed: c.fix,
+                        child: Text(s.fix),
+                      ),
           ),
       ],
     );

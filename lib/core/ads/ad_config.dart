@@ -15,7 +15,7 @@ abstract final class AdConfig {
   // ---- Real IDs (release builds only) -------------------------------------
   // Fill these in after registering the app in AdMob under
   // pub-3725299020428144 and creating the "Support button" rewarded unit and
-  // the home banner unit.
+  // the Settings banner unit.
   static const _releaseRewardedUnitId = '';
   static const _releaseBannerUnitId = '';
 
@@ -36,7 +36,7 @@ abstract final class AdConfig {
     return _releaseRewardedUnitId.isEmpty ? null : _releaseRewardedUnitId;
   }
 
-  /// The home-list banner unit for this build, or null when a release build
+  /// The Settings banner unit for this build, or null when a release build
   /// has no real ID yet (no banner is shown then).
   static String? get bannerUnitId {
     if (!kReleaseMode) return _testBannerUnitId;

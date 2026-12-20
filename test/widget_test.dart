@@ -47,7 +47,7 @@ void main() {
 
     expect(find.text('Call mum'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Done'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Snooze'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Snooze'), findsOneWidget);
 
     await tester.tap(find.text('Call mum'));
     await tester.pumpAndSettle();

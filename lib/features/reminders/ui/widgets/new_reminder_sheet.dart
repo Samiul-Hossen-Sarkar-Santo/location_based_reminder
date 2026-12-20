@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../app/theme.dart';
 import '../../../../core/l10n/strings.dart';
 import '../../../editor/editor_screen.dart';
 import '../../../voice/ui/voice_sheet.dart';
@@ -13,6 +14,7 @@ Future<void> showNewReminderSheet(BuildContext context) {
     isScrollControlled: true,
     builder: (sheetContext) {
       final s = S.of(sheetContext);
+      final tones = TonalColors.of(sheetContext);
       void pick(Future<void> Function() action) {
         Navigator.of(sheetContext).pop();
         action();
@@ -25,6 +27,7 @@ Future<void> showNewReminderSheet(BuildContext context) {
           children: [
             _Option(
               icon: Icons.schedule,
+              tone: tones.time,
               title: s.atATime,
               subtitle: s.atATimeHint,
               onTap: () => pick(() => EditorScreen.open(context, kind: ReminderKind.time)),
@@ -32,6 +35,7 @@ Future<void> showNewReminderSheet(BuildContext context) {
             const SizedBox(height: 10),
             _Option(
               icon: Icons.place_outlined,
+              tone: tones.place,
               title: s.atAPlace,
               subtitle: s.atAPlaceHint,
               onTap: () => pick(() => EditorScreen.open(context, kind: ReminderKind.place)),
@@ -39,6 +43,7 @@ Future<void> showNewReminderSheet(BuildContext context) {
             const SizedBox(height: 10),
             _Option(
               icon: Icons.mic_none,
+              tone: tones.now,
               title: s.byVoice,
               subtitle: s.byVoiceHint,
               onTap: () => pick(() => startVoiceReminder(context)),
@@ -51,9 +56,10 @@ Future<void> showNewReminderSheet(BuildContext context) {
 }
 
 class _Option extends StatelessWidget {
-  const _Option({required this.icon, required this.title, required this.subtitle, required this.onTap});
+  const _Option({required this.icon, required this.tone, required this.title, required this.subtitle, required this.onTap});
 
   final IconData icon;
+  final KindTone tone;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -62,14 +68,14 @@ class _Option extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Card(
-      color: scheme.surfaceContainerHigh,
+      color: scheme.surfaceContainerLow,
       child: ListTile(
         onTap: onTap,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: CircleAvatar(
           radius: 22,
-          backgroundColor: scheme.primaryContainer,
-          child: Icon(icon, color: scheme.onPrimaryContainer),
+          backgroundColor: tone.container,
+          child: Icon(icon, color: tone.accent),
         ),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text(subtitle),

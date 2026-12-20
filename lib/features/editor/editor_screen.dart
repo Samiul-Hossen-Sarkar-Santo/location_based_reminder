@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../app/app_scope.dart';
+import '../../app/theme.dart';
 import '../../core/l10n/strings.dart';
 import '../location/domain/shared_place.dart';
 import '../reminders/model/reminder.dart';
@@ -201,17 +202,28 @@ class _EditorScreenState extends State<EditorScreen> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isNew ? s.newReminder : s.editReminder, style: Theme.of(context).textTheme.titleLarge),
+        centerTitle: true,
+        title: _KindToggle(
+          value: _kind,
+          timeLabel: s.filterTime,
+          placeLabel: s.place,
+          onChanged: (k) {
+            setState(() => _kind = k);
+            if (_kind == ReminderKind.place && _point == null) _useMyLocation(quiet: true);
+          },
+        ),
         actions: [
           if (!_isNew)
             IconButton(
               tooltip: s.delete,
-              icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
+              icon: Icon(Icons.delete_outline, color: scheme.error),
               onPressed: _delete,
-            ),
-          TextButton(onPressed: _save, child: Text(s.save)),
+            )
+          else
+            const SizedBox(width: 48),
           const SizedBox(width: 8),
         ],
       ),
@@ -220,28 +232,41 @@ class _EditorScreenState extends State<EditorScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
-            SegmentedButton<ReminderKind>(
-              segments: [
-                ButtonSegment(value: ReminderKind.time, icon: const Icon(Icons.schedule), label: Text(s.filterTime)),
-                ButtonSegment(value: ReminderKind.place, icon: const Icon(Icons.place_outlined), label: Text(s.place)),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _title,
+                    autofocus: _isNew && widget.voice == null && widget.sharedPlace == null,
+                    textCapitalization: TextCapitalization.sentences,
+                    minLines: 1,
+                    maxLines: 3,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                    decoration: InputDecoration(
+                      hintText: s.remindMeTo,
+                      hintStyle: Theme.of(context).textTheme.headlineSmall?.copyWith(color: scheme.outline),
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+                    ),
+                    validator: (v) => (v == null || v.trim().isEmpty) ? s.titleRequired : null,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  tooltip: s.dictate,
+                  style: IconButton.styleFrom(
+                    backgroundColor: scheme.surfaceContainerHigh,
+                    foregroundColor: scheme.onSurface,
+                    fixedSize: const Size(44, 44),
+                  ),
+                  icon: const Icon(Icons.mic_none),
+                  onPressed: _dictate,
+                ),
               ],
-              selected: {_kind},
-              onSelectionChanged: (v) {
-                setState(() => _kind = v.first);
-                if (_kind == ReminderKind.place && _point == null) _useMyLocation(quiet: true);
-              },
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _title,
-              autofocus: _isNew && widget.voice == null && widget.sharedPlace == null,
-              textCapitalization: TextCapitalization.sentences,
-              style: Theme.of(context).textTheme.titleMedium,
-              decoration: InputDecoration(
-                hintText: s.remindMeTo,
-                suffixIcon: IconButton(tooltip: s.dictate, icon: const Icon(Icons.mic_none), onPressed: _dictate),
-              ),
-              validator: (v) => (v == null || v.trim().isEmpty) ? s.titleRequired : null,
             ),
             const SizedBox(height: 10),
             TextFormField(
@@ -290,13 +315,84 @@ class _EditorScreenState extends State<EditorScreen> {
                 },
               ),
             const SizedBox(height: 20),
-            FilledButton.icon(onPressed: _save, icon: const Icon(Icons.check), label: Text(s.save)),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(56),
+                textStyle: const TextStyle(fontFamily: kBodyFont, fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+              onPressed: _save,
+              child: Text(s.save),
+            ),
             if (!_isNew) ...[
               const SizedBox(height: 10),
               DeleteButton(onPressed: _delete),
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Time / Place switch from the Tonal design: a pill track; the chosen side
+/// takes its kind's colour (sky for time, sage for place).
+class _KindToggle extends StatelessWidget {
+  const _KindToggle({
+    required this.value,
+    required this.timeLabel,
+    required this.placeLabel,
+    required this.onChanged,
+  });
+
+  final ReminderKind value;
+  final String timeLabel;
+  final String placeLabel;
+  final ValueChanged<ReminderKind> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final tones = TonalColors.of(context);
+    Widget option(ReminderKind kind, String label, KindTone tone) {
+      final selected = value == kind;
+      return Semantics(
+        button: true,
+        selected: selected,
+        child: Material(
+          color: selected ? tone.container : Colors.transparent,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: selected ? null : () => onChanged(kind),
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              alignment: Alignment.center,
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontFamily: kBodyFont,
+                  fontFamilyFallback: kFontFallback,
+                  fontSize: 14,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? tone.onContainer : scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: ShapeDecoration(color: scheme.surfaceContainerHigh, shape: const StadiumBorder()),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          option(ReminderKind.time, timeLabel, tones.time),
+          option(ReminderKind.place, placeLabel, tones.place),
+        ],
       ),
     );
   }

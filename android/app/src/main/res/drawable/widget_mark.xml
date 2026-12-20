@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app mark (Tonal "Geofence ring") on its rounded sage tile. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="26dp" android:height="26dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#CDEBD9"
+        android:pathData="M30,0H78A30,30 0 0 1 108,30V78A30,30 0 0 1 78,108H30A30,30 0 0 1 0,78V30A30,30 0 0 1 30,0Z"/>
+    <path android:strokeColor="#11402A" android:strokeWidth="6" android:fillColor="#00000000"
+        android:pathData="M54,26a28,28 0,1 1,0 56a28,28 0,1 1,0 -56z"/>
+    <path android:fillColor="#11402A" android:pathData="M54,45a9,9 0,1 1,0 18a9,9 0,1 1,0 -18z"/>
+    <path android:fillColor="#CDEBD9" android:pathData="M74,22a12,12 0,1 1,0 24a12,12 0,1 1,0 -24z"/>
+    <path android:fillColor="#FF8A5C" android:pathData="M74,26a8,8 0,1 1,0 16a8,8 0,1 1,0 -16z"/>
+</vector>

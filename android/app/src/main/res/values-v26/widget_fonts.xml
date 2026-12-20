@@ -1,0 +1,10 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="WidgetDisplay" parent="@android:style/TextAppearance">
+        <item name="android:fontFamily">@font/bricolage_bold</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="WidgetBody" parent="@android:style/TextAppearance">
+        <item name="android:fontFamily">@font/figtree_semibold</item>
+    </style>
+</resources>

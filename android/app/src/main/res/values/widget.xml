@@ -1,36 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_description">Your next reminders, with quick add and voice add</string>
+    <string name="now_widget_description">What is due now, or up next, set big</string>
+
+    <!-- Fonts come in from values-v26 (font resources need Android 8). -->
+    <style name="WidgetDisplay" parent="@android:style/TextAppearance">
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="WidgetBody" parent="@android:style/TextAppearance">
+        <item name="android:textStyle">bold</item>
+    </style>
 
     <style name="WidgetRow">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:layout_marginTop">6dp</item>
         <item name="android:background">@drawable/widget_row_bg</item>
-        <item name="android:orientation">vertical</item>
-        <item name="android:paddingStart">12dp</item>
-        <item name="android:paddingEnd">12dp</item>
-        <item name="android:paddingTop">8dp</item>
-        <item name="android:paddingBottom">8dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
         <item name="android:visibility">gone</item>
     </style>
 
-    <style name="WidgetRowTitle">
-        <item name="android:layout_width">match_parent</item>
+    <style name="WidgetRowTitle" parent="WidgetBody">
+        <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
-        <item name="android:textColor">#17231F</item>
-        <item name="android:textSize">14sp</item>
-        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/widget_ink</item>
+        <item name="android:textSize">15sp</item>
     </style>
 
-    <style name="WidgetRowSub">
-        <item name="android:layout_width">match_parent</item>
+    <style name="WidgetRowFact" parent="WidgetDisplay">
+        <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">8dp</item>
         <item name="android:maxLines">1</item>
-        <item name="android:ellipsize">end</item>
-        <item name="android:textColor">#4A5A55</item>
-        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/widget_ink</item>
+        <item name="android:textSize">17sp</item>
     </style>
 </resources>
