@@ -1,4 +1,4 @@
-package com.example.location_based_reminder
+package com.santo.locationreminder
 
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -16,7 +16,7 @@ import org.json.JSONObject
  * the occurrence), title, body, notifId, snooze (bool).
  */
 object Alarms {
-    const val ACTION_ALARM = "com.example.location_based_reminder.ALARM"
+    const val ACTION_ALARM = "com.santo.locationreminder.ALARM"
 
     private fun manager(ctx: Context) =
         ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager

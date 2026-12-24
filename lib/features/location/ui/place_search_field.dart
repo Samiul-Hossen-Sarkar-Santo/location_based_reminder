@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../app/app_scope.dart';
 import '../../../core/l10n/strings.dart';
@@ -22,7 +23,9 @@ class PlaceSearchField extends StatefulWidget {
 class _PlaceSearchFieldState extends State<PlaceSearchField> {
   final _controller = TextEditingController();
   Timer? _debounce;
-  List<PlaceResult> _results = const [];
+  List<PlaceSuggestion> _results = const [];
+  // One Google billing session per search: typing until a place is picked.
+  String _session = const Uuid().v4();
   bool _loading = false;
   bool _offline = false;
   bool _searched = false;
@@ -53,8 +56,9 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
     final gen = ++_generation;
     setState(() => _loading = true);
     try {
-      final results = await app.placeSearch.search(
+      final results = await app.placeSearch.suggest(
         text,
+        sessionToken: _session,
         language: app.settings.language.code,
         nearLat: widget.nearLat,
         nearLng: widget.nearLng,
@@ -77,14 +81,32 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
     }
   }
 
-  void _select(PlaceResult r) {
+  Future<void> _select(PlaceSuggestion r) async {
+    final app = AppScope.read(context);
     FocusScope.of(context).unfocus();
+    _debounce?.cancel();
+    final gen = ++_generation;
     _controller.text = r.name;
     setState(() {
       _results = const [];
       _searched = false;
+      _loading = true;
     });
-    widget.onSelected(r);
+    final session = _session;
+    _session = const Uuid().v4();
+    try {
+      final place = await app.placeSearch.details(r, sessionToken: session, language: app.settings.language.code);
+      if (!mounted || gen != _generation) return;
+      widget.onSelected(place);
+    } catch (_) {
+      if (!mounted || gen != _generation) return;
+      setState(() {
+        _offline = true;
+        _searched = true;
+      });
+    } finally {
+      if (mounted && gen == _generation) setState(() => _loading = false);
+    }
   }
 
   @override

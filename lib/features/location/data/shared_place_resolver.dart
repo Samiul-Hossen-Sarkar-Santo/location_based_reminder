@@ -8,7 +8,7 @@ import 'place_search.dart';
 /// Turns text shared from Google Maps into a place with coordinates.
 ///
 /// Order: coordinates already in the text → follow the short link's
-/// redirects (needs internet) → search the place name on OpenStreetMap.
+/// redirects (needs internet) → search the place name with Google Places.
 /// Returns what it found; coordinates may still be missing when offline.
 class SharedPlaceResolver {
   SharedPlaceResolver({PlaceSearch? search, this.parser = const SharedPlaceParser()})

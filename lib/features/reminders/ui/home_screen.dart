@@ -41,7 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(width: 10),
             Flexible(
               child: Text(
-                s.appTitle,
+                s.reminders,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.headlineLarge,
               ),

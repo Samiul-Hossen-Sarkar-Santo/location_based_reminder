@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:uuid/uuid.dart';
 
@@ -7,6 +6,7 @@ import '../../app/app_scope.dart';
 import '../../app/theme.dart';
 import '../../core/l10n/strings.dart';
 import '../location/domain/shared_place.dart';
+import '../location/ui/map_picker.dart';
 import '../reminders/model/reminder.dart';
 import '../reminders/ui/reminder_actions.dart';
 import '../reminders/ui/widgets/reminder_sheet.dart';
@@ -43,7 +43,7 @@ class EditorScreen extends StatefulWidget {
 
 class _EditorScreenState extends State<EditorScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _mapController = MapController();
+  final _mapController = MapPickerController();
   late final TextEditingController _title;
   late final TextEditingController _note;
   late final TextEditingController _placeName;

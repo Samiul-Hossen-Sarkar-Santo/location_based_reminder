@@ -1,4 +1,4 @@
-package com.example.location_based_reminder
+package com.santo.locationreminder
 
 import android.app.NotificationChannel
 import android.app.NotificationManager

@@ -16,8 +16,8 @@ abstract final class AdConfig {
   // Fill these in after registering the app in AdMob under
   // pub-3725299020428144 and creating the "Support button" rewarded unit and
   // the Settings banner unit.
-  static const _releaseRewardedUnitId = '';
-  static const _releaseBannerUnitId = '';
+  static const _releaseRewardedUnitId = 'ca-app-pub-3725299020428144/4899490226';
+  static const _releaseBannerUnitId = 'ca-app-pub-3725299020428144/6005843283';
 
   // ---- Google's public test IDs (debug / profile) -------------------------
   // https://developers.google.com/admob/android/test-ads
@@ -27,7 +27,7 @@ abstract final class AdConfig {
   /// Hashed IDs of our own phones, so even release builds on them get test
   /// ads. Run a debug build once and copy the hash from the log line
   /// "Use RequestConfiguration.Builder().setTestDeviceIds(...)".
-  static const testDeviceIds = <String>[];
+  static const testDeviceIds = <String>['8BFC18DCB5F2DB2D69ADCDEE0FF1B91C']; // dev phone (Android 15)
 
   /// The rewarded unit for this build, or null when a release build has no
   /// real ID yet (the "Support the app" entry is then hidden).

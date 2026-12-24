@@ -1,8 +1,9 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
-/// A search hit from OpenStreetMap.
+/// A place with coordinates, ready to put on the map.
 class PlaceResult {
   const PlaceResult({required this.name, required this.address, required this.latitude, required this.longitude});
 
@@ -12,43 +13,165 @@ class PlaceResult {
   final double longitude;
 }
 
-/// Place search with OpenStreetMap's free Nominatim service (no API key).
-/// Needs internet; callers fall back to tapping the map when offline.
+/// A search-as-you-type suggestion. It has no coordinates until it is picked
+/// (see [PlaceSearch.details]), which keeps typing cheap.
+class PlaceSuggestion {
+  const PlaceSuggestion({required this.placeId, required this.name, required this.address});
+
+  final String placeId;
+  final String name;
+  final String address;
+}
+
+/// The Maps key plus what Google checks on an Android-restricted key.
+class MapsCredentials {
+  const MapsCredentials({required this.key, required this.package, required this.cert});
+
+  final String key;
+  final String package;
+  final String cert;
+
+  bool get isUsable => key.isNotEmpty;
+}
+
+/// Place search with Google Places API (New).
+///
+/// Typing asks for suggestions in a session (one session token per search
+/// box use); picking one fetches its coordinates with the same token, so
+/// Google bills the whole session as one Place Details call. [search] is
+/// a one-shot text search, used to find a place shared as a name.
+///
+/// Needs internet; callers fall back to tapping the map when it fails.
 class PlaceSearch {
-  PlaceSearch({http.Client? client}) : _client = client ?? http.Client();
+  PlaceSearch({http.Client? client, Future<MapsCredentials> Function()? credentials})
+      : _client = client ?? http.Client(),
+        _loadCredentials = credentials ?? _nativeCredentials;
 
   final http.Client _client;
+  final Future<MapsCredentials> Function() _loadCredentials;
+  Future<MapsCredentials>? _credentials;
 
-  static const _headers = {'User-Agent': 'LocationReminderApp/2.0 (Flutter; personal use)'};
+  static const _host = 'places.googleapis.com';
+  static const _timeout = Duration(seconds: 10);
 
-  /// Throws on network failure so the UI can say it is offline.
+  static Future<MapsCredentials> _nativeCredentials() async {
+    final m = await const MethodChannel('lbr/native').invokeMapMethod<String, String>('mapsCredentials') ?? const {};
+    return MapsCredentials(key: m['key'] ?? '', package: m['package'] ?? '', cert: m['cert'] ?? '');
+  }
+
+  Future<Map<String, String>> _headers(String fieldMask) async {
+    final c = await (_credentials ??= _loadCredentials());
+    if (!c.isUsable) throw StateError('No Maps API key (MAPS_API_KEY in android/local.properties)');
+    return {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': c.key,
+      'X-Goog-FieldMask': fieldMask,
+      if (c.package.isNotEmpty) 'X-Android-Package': c.package,
+      if (c.cert.isNotEmpty) 'X-Android-Cert': c.cert,
+    };
+  }
+
+  static String _lang(String language) => language == 'bn' ? 'bn' : 'en';
+
+  Map<String, dynamic> _decode(http.Response res, Uri uri) {
+    if (res.statusCode != 200) {
+      throw http.ClientException('HTTP ${res.statusCode}: ${utf8.decode(res.bodyBytes)}', uri);
+    }
+    return jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+  }
+
+  /// Suggestions while typing. Throws on network or key failure.
+  Future<List<PlaceSuggestion>> suggest(
+    String query, {
+    required String sessionToken,
+    String language = 'en',
+    double? nearLat,
+    double? nearLng,
+  }) async {
+    final q = query.trim();
+    if (q.length < 3) return const [];
+    final uri = Uri.https(_host, '/v1/places:autocomplete');
+    final body = {
+      'input': q,
+      'sessionToken': sessionToken,
+      'languageCode': _lang(language),
+      if (nearLat != null && nearLng != null)
+        // Prefer places near the user without excluding the rest.
+        'locationBias': {
+          'circle': {
+            'center': {'latitude': nearLat, 'longitude': nearLng},
+            'radius': 50000.0,
+          },
+        },
+    };
+    final res = await _client
+        .post(uri, headers: await _headers('*'), body: jsonEncode(body))
+        .timeout(_timeout);
+    final list = (_decode(res, uri)['suggestions'] as List<dynamic>?) ?? const [];
+    return [
+      for (final s in list.cast<Map<String, dynamic>>())
+        if (s['placePrediction'] case final Map<String, dynamic> p)
+          PlaceSuggestion(
+            placeId: p['placeId'] as String,
+            name: _text(p['structuredFormat']?['mainText']) ?? _text(p['text']) ?? '',
+            address: _text(p['structuredFormat']?['secondaryText']) ?? '',
+          ),
+    ];
+  }
+
+  /// Coordinates for a picked suggestion; ends the session.
+  Future<PlaceResult> details(PlaceSuggestion s, {required String sessionToken, String language = 'en'}) async {
+    final uri = Uri.https(_host, '/v1/places/${s.placeId}', {
+      'sessionToken': sessionToken,
+      'languageCode': _lang(language),
+    });
+    final res = await _client
+        .get(uri, headers: await _headers('displayName,formattedAddress,location'))
+        .timeout(_timeout);
+    return _place(_decode(res, uri), fallbackName: s.name, fallbackAddress: s.address);
+  }
+
+  /// One-shot search by text. Throws on network or key failure.
   Future<List<PlaceResult>> search(String query, {String language = 'en', double? nearLat, double? nearLng}) async {
     final q = query.trim();
     if (q.length < 3) return const [];
-    final params = {
-      'q': q,
-      'format': 'jsonv2',
-      'limit': '6',
-      'addressdetails': '0',
-      'accept-language': language == 'bn' ? 'bn,en' : 'en',
+    final uri = Uri.https(_host, '/v1/places:searchText');
+    final body = {
+      'textQuery': q,
+      'languageCode': _lang(language),
+      'pageSize': 5,
       if (nearLat != null && nearLng != null)
-        // Prefer results near the user without excluding the rest.
-        'viewbox': '${nearLng - 0.5},${nearLat + 0.5},${nearLng + 0.5},${nearLat - 0.5}',
+        'locationBias': {
+          'circle': {
+            'center': {'latitude': nearLat, 'longitude': nearLng},
+            'radius': 50000.0,
+          },
+        },
     };
-    final uri = Uri.https('nominatim.openstreetmap.org', '/search', params);
-    final res = await _client.get(uri, headers: _headers).timeout(const Duration(seconds: 10));
-    if (res.statusCode != 200) throw http.ClientException('HTTP ${res.statusCode}', uri);
-    final list = jsonDecode(utf8.decode(res.bodyBytes)) as List<dynamic>;
-    return [
-      for (final e in list.cast<Map<String, dynamic>>())
-        PlaceResult(
-          name: (e['name'] as String?)?.trim().isNotEmpty == true
-              ? e['name'] as String
-              : (e['display_name'] as String).split(',').first,
-          address: e['display_name'] as String? ?? '',
-          latitude: double.parse(e['lat'] as String),
-          longitude: double.parse(e['lon'] as String),
-        ),
-    ];
+    final res = await _client
+        .post(
+          uri,
+          headers: await _headers('places.displayName,places.formattedAddress,places.location'),
+          body: jsonEncode(body),
+        )
+        .timeout(_timeout);
+    final list = (_decode(res, uri)['places'] as List<dynamic>?) ?? const [];
+    return [for (final p in list.cast<Map<String, dynamic>>()) _place(p)];
+  }
+
+  static PlaceResult _place(Map<String, dynamic> p, {String fallbackName = '', String fallbackAddress = ''}) {
+    final loc = p['location'] as Map<String, dynamic>;
+    final address = p['formattedAddress'] as String? ?? fallbackAddress;
+    return PlaceResult(
+      name: _text(p['displayName']) ?? (fallbackName.isNotEmpty ? fallbackName : address.split(',').first),
+      address: address,
+      latitude: (loc['latitude'] as num).toDouble(),
+      longitude: (loc['longitude'] as num).toDouble(),
+    );
+  }
+
+  static String? _text(Object? o) {
+    final t = o is Map ? o['text'] as String? : null;
+    return (t == null || t.trim().isEmpty) ? null : t;
   }
 }

@@ -1,4 +1,4 @@
-package com.example.location_based_reminder
+package com.santo.locationreminder
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -143,6 +143,7 @@ class MainActivity : FlutterActivity() {
                     ReminderWidget.updateAll(ctx)
                     result.success(null)
                 }
+                "mapsCredentials" -> result.success(mapsCredentials(ctx))
                 "status" -> result.success(status(ctx))
                 "requestNotificationPermission" -> requestNotificationPermission(result)
                 "openNotificationSettings" -> {
@@ -174,6 +175,28 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             result.error("native_error", e.message, null)
         }
+    }
+
+    /**
+     * The Maps key from the manifest plus what Google needs to check an
+     * Android-restricted key on web calls (Places): package and signing SHA-1.
+     */
+    @Suppress("DEPRECATION")
+    private fun mapsCredentials(ctx: Context): Map<String, String> {
+        val pm = ctx.packageManager
+        val meta = pm.getApplicationInfo(ctx.packageName, PackageManager.GET_META_DATA).metaData
+        val key = meta?.getString("com.google.android.geo.API_KEY") ?: ""
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pm.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                .signingInfo?.apkContentsSigners
+        } else {
+            pm.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNATURES).signatures
+        }
+        val cert = signatures?.firstOrNull()?.let { sig ->
+            java.security.MessageDigest.getInstance("SHA-1").digest(sig.toByteArray())
+                .joinToString("") { "%02X".format(it) }
+        } ?: ""
+        return mapOf("key" to key, "package" to ctx.packageName, "cert" to cert)
     }
 
     private fun status(ctx: Context): Map<String, Any> {

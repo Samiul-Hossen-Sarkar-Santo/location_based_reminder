@@ -1,4 +1,4 @@
-package com.example.location_based_reminder
+package com.santo.locationreminder
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -87,9 +87,9 @@ class ActionReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        const val ACTION_DONE = "com.example.location_based_reminder.DONE"
-        const val ACTION_SNOOZE = "com.example.location_based_reminder.SNOOZE"
-        const val ACTION_REPOST = "com.example.location_based_reminder.REPOST"
+        const val ACTION_DONE = "com.santo.locationreminder.DONE"
+        const val ACTION_SNOOZE = "com.santo.locationreminder.SNOOZE"
+        const val ACTION_REPOST = "com.santo.locationreminder.REPOST"
     }
 }
 

@@ -40,7 +40,7 @@ class S {
   }
 
   // ---- app / home --------------------------------------------------------
-  String get appTitle => _('Reminders', 'রিমাইন্ডার');
+  String get appTitle => _('Location Based Reminder', 'লোকেশন বেসড রিমাইন্ডার');
   String get newReminder => _('New reminder', 'নতুন রিমাইন্ডার');
   String get speak => _('Speak', 'বলুন');
   String get filterAll => _('All', 'সব');
@@ -255,8 +255,8 @@ class S {
       );
   String get offline => _('Offline', 'অফলাইন');
   String get offlineInfo => _(
-        'Reminders, alarms and place detection run on the phone. Place detection uses GPS, so it works without mobile data. Map areas you have opened are saved for offline use.',
-        'রিমাইন্ডার, অ্যালার্ম আর জায়গা শনাক্তকরণ ফোনেই চলে। জায়গা শনাক্ত করতে GPS ব্যবহার হয়, তাই মোবাইল ডেটা ছাড়াও কাজ করে। যে ম্যাপ এলাকা খুলেছেন তা অফলাইনে ব্যবহারের জন্য রাখা থাকে।',
+        'Reminders, alarms and place detection run on the phone. Place detection uses GPS, so it works without mobile data. The map and place search need internet.',
+        'রিমাইন্ডার, অ্যালার্ম আর জায়গা শনাক্তকরণ ফোনেই চলে। জায়গা শনাক্ত করতে GPS ব্যবহার হয়, তাই মোবাইল ডেটা ছাড়াও কাজ করে। ম্যাপ আর জায়গা খুঁজতে ইন্টারনেট লাগে।',
       );
   String get gpsOnly => _('Use GPS only', 'শুধু GPS ব্যবহার করুন');
   String get gpsOnlyHint => _(
@@ -264,9 +264,9 @@ class S {
         'গুগল লোকেশন সার্ভিসের উপর নির্ভর করবে না। একটু বেশি ব্যাটারি লাগে।',
       );
   String get about => _('About', 'সম্পর্কে');
-  String get mapAttribution => _('Map data © OpenStreetMap contributors', 'ম্যাপ ডেটা © OpenStreetMap contributors');
+  String get mapAttribution => _('Maps and place search by Google', 'ম্যাপ ও জায়গা খোঁজা: Google');
   String get widgetHint => _(
-        'Add the Reminders widget to your home screen for quick add and voice add.',
+        'Add the Up next or Now widget to your home screen for quick add and voice add.',
         'দ্রুত যোগ করতে হোম স্ক্রিনে রিমাইন্ডার উইজেট যোগ করুন।',
       );
   String get widgetNothing => _('Nothing coming up', 'আপাতত কিছু নেই');

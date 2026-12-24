@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../app/app_scope.dart';
@@ -34,7 +33,7 @@ class PlaceSection extends StatelessWidget {
     required this.onMapReady,
   });
 
-  final MapController mapController;
+  final MapPickerController mapController;
   final LatLng? point;
   final TextEditingController placeName;
   final double radius;
