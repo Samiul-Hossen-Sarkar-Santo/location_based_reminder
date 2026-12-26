@@ -1,11 +1,11 @@
 # To-do
 
 ## Features
-- [ ] **Map view of reminders**: one map showing only your place reminders.
-  - [ ] Directions from one reminder to another.
-  - [ ] Other useful extras and accessibility options for the map view.
-- [ ] **Smart conditions**: per-reminder rules, e.g. weekdays only, only between certain times, conditions on repeats.
-- [ ] **Category places**: remind me at *any* grocery, pharmacy, school, bus stop, etc. Needs Google Places API.
+- [x] **Map view of reminders**: one map showing only your place reminders.
+  - [x] Directions from one reminder to another.
+  - [x] Other useful extras and accessibility options for the map view.
+- [x] **Smart conditions**: per-reminder rules, e.g. weekdays only, only between certain times, conditions on repeats.
+- [x] **Category places**: remind me at *any* grocery, pharmacy, school, bus stop, etc. Needs Google Places API.
 - [ ] **Google sign-in + Drive backup**: log in with Google; back up to Google Drive and restore on any device signed in with the same account (like WhatsApp).
 
 ## Before publishing
