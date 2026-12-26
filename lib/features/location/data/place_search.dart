@@ -34,6 +34,17 @@ class MapsCredentials {
   bool get isUsable => key.isNotEmpty;
 }
 
+/// Google answered but refused the request (key restriction, quota, ...), or
+/// the build has no key. Not a connection problem.
+class PlaceSearchRejected implements Exception {
+  const PlaceSearchRejected(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'PlaceSearchRejected: $message';
+}
+
 /// Place search with Google Places API (New).
 ///
 /// Typing asks for suggestions in a session (one session token per search
@@ -61,7 +72,7 @@ class PlaceSearch {
 
   Future<Map<String, String>> _headers(String fieldMask) async {
     final c = await (_credentials ??= _loadCredentials());
-    if (!c.isUsable) throw StateError('No Maps API key (MAPS_API_KEY in android/local.properties)');
+    if (!c.isUsable) throw const PlaceSearchRejected('No Maps API key (MAPS_API_KEY in android/local.properties)');
     return {
       'Content-Type': 'application/json',
       'X-Goog-Api-Key': c.key,
@@ -73,9 +84,9 @@ class PlaceSearch {
 
   static String _lang(String language) => language == 'bn' ? 'bn' : 'en';
 
-  Map<String, dynamic> _decode(http.Response res, Uri uri) {
+  Map<String, dynamic> _decode(http.Response res) {
     if (res.statusCode != 200) {
-      throw http.ClientException('HTTP ${res.statusCode}: ${utf8.decode(res.bodyBytes)}', uri);
+      throw PlaceSearchRejected('HTTP ${res.statusCode}: ${utf8.decode(res.bodyBytes)}');
     }
     return jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
   }
@@ -107,7 +118,7 @@ class PlaceSearch {
     final res = await _client
         .post(uri, headers: await _headers('*'), body: jsonEncode(body))
         .timeout(_timeout);
-    final list = (_decode(res, uri)['suggestions'] as List<dynamic>?) ?? const [];
+    final list = (_decode(res)['suggestions'] as List<dynamic>?) ?? const [];
     return [
       for (final s in list.cast<Map<String, dynamic>>())
         if (s['placePrediction'] case final Map<String, dynamic> p)
@@ -128,7 +139,7 @@ class PlaceSearch {
     final res = await _client
         .get(uri, headers: await _headers('displayName,formattedAddress,location'))
         .timeout(_timeout);
-    return _place(_decode(res, uri), fallbackName: s.name, fallbackAddress: s.address);
+    return _place(_decode(res), fallbackName: s.name, fallbackAddress: s.address);
   }
 
   /// One-shot search by text. Throws on network or key failure.
@@ -155,7 +166,7 @@ class PlaceSearch {
           body: jsonEncode(body),
         )
         .timeout(_timeout);
-    final list = (_decode(res, uri)['places'] as List<dynamic>?) ?? const [];
+    final list = (_decode(res)['places'] as List<dynamic>?) ?? const [];
     return [for (final p in list.cast<Map<String, dynamic>>()) _place(p)];
   }
 

@@ -28,6 +28,7 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
   String _session = const Uuid().v4();
   bool _loading = false;
   bool _offline = false;
+  bool _rejected = false; // With [_offline]: Google refused, not a lost connection.
   bool _searched = false;
   int _generation = 0;
 
@@ -69,11 +70,13 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
         _offline = false;
         _searched = true;
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Place search failed: $e');
       if (!mounted || gen != _generation) return;
       setState(() {
         _results = const [];
         _offline = true;
+        _rejected = e is PlaceSearchRejected;
         _searched = true;
       });
     } finally {
@@ -98,10 +101,12 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
       final place = await app.placeSearch.details(r, sessionToken: session, language: app.settings.language.code);
       if (!mounted || gen != _generation) return;
       widget.onSelected(place);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Place search failed: $e');
       if (!mounted || gen != _generation) return;
       setState(() {
         _offline = true;
+        _rejected = e is PlaceSearchRejected;
         _searched = true;
       });
     } finally {
@@ -137,9 +142,9 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
             padding: const EdgeInsets.only(top: 8),
             child: Row(
               children: [
-                Icon(Icons.cloud_off, size: 18, color: scheme.outline),
+                Icon(_rejected ? Icons.error_outline : Icons.cloud_off, size: 18, color: scheme.outline),
                 const SizedBox(width: 8),
-                Expanded(child: Text(s.searchOffline, style: TextStyle(color: scheme.onSurfaceVariant))),
+                Expanded(child: Text(_rejected ? s.searchUnavailable : s.searchOffline, style: TextStyle(color: scheme.onSurfaceVariant))),
               ],
             ),
           )
