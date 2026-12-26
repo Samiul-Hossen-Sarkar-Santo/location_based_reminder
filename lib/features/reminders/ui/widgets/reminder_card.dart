@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/app_scope.dart';
 import '../../../../app/theme.dart';
 import '../../../../core/l10n/strings.dart';
+import '../../../../core/widgets/raised_section.dart';
 import '../../../location/ui/category_icon.dart';
 import '../../domain/reminder_timing.dart';
 import '../../model/reminder.dart';
@@ -184,10 +185,8 @@ class _NowCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = TonalColors.of(context);
     final ink = t.now.onContainer;
-    return Material(
-      color: t.now.container,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28), side: t.now.edge),
-      clipBehavior: Clip.antiAlias,
+    return RaisedSection(
+      tone: t.now,
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -376,10 +375,8 @@ class ReminderTile extends StatelessWidget {
     final tones = TonalColors.of(context);
     final tone = reminder.isTime ? tones.time : tones.place;
     final ink = tone.onContainer;
-    return Material(
-      color: tone.container,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28), side: tone.edge),
-      clipBehavior: Clip.antiAlias,
+    return RaisedSection(
+      tone: tone,
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(

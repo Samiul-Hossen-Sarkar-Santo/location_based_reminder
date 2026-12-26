@@ -4,6 +4,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;
 import '../../../app/app_scope.dart';
 import '../../../app/theme.dart';
 import '../../../core/l10n/strings.dart';
+import '../../../core/widgets/raised_section.dart';
 import '../../location/data/location_monitor.dart';
 import '../../location/ui/map_picker.dart';
 import '../../reminders/model/reminder.dart';
@@ -45,14 +46,8 @@ class _HomeMapPanelState extends State<HomeMapPanel> {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final first = widget.places.first;
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(28)),
-      // Drawn over the map, which would otherwise cover it.
-      foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        border: Border.fromBorderSide(TonalColors.of(context).place.edge),
-      ),
+    return RaisedSection(
+      tone: TonalColors.of(context).place,
       child: Stack(
         fit: StackFit.expand,
         children: [

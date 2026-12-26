@@ -180,7 +180,7 @@ class _SectionList extends StatelessWidget {
       ));
       for (final r in entry.value) {
         children.add(Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.only(bottom: 12),
           child: ReminderCard(
             reminder: r,
             now: now,
@@ -199,16 +199,19 @@ class _SectionList extends StatelessWidget {
   }
 }
 
-/// "All": the list scrolls in its own space while the map stays in view
-/// between it and the New reminder button.
+/// "All": only the list scrolls. The two big tiles stay above it, the map
+/// stays between it and the New reminder button.
 class _ListWithMap extends StatelessWidget {
   const _ListWithMap({required this.sections, required this.now});
 
   final Map<HomeSection, List<Reminder>> sections;
   final DateTime now;
 
+  /// Space between the scrolling list (with its note) and the map.
+  static const _listMapGap = 10.0;
+
   /// Room for the New reminder button (56 high, 16 from the edge).
-  static const _buttonSpace = 84.0;
+  static const _buttonSpace = 90.0;
 
   @override
   Widget build(BuildContext context) {
@@ -217,13 +220,21 @@ class _ListWithMap extends StatelessWidget {
       builder: (context, box) {
         // Nothing to pin, or (landscape, split screen) no room to spare.
         if (places.isEmpty || box.maxHeight < 420) return _TonalList(sections: sections, now: now);
+        final mapHeight = (box.maxHeight * 0.30).clamp(160.0, 340.0);
+        final below = _buttonSpace + MediaQuery.paddingOf(context).bottom;
+        // The tiles only stay put if that leaves the list about two rows;
+        // on small screens or with large text they scroll along instead.
+        final tilesHeight = MediaQuery.textScalerOf(context).scale(160);
+        final pinTiles = box.maxHeight - mapHeight - below - _listMapGap - tilesHeight >= 130;
         return Column(
           children: [
-            Expanded(child: _TonalList(sections: sections, now: now, bottomPadding: 8)),
+            Expanded(
+              child: _TonalList(sections: sections, now: now, bottomPadding: 8, pinTiles: pinTiles, noteBelow: true),
+            ),
             Padding(
-              padding: EdgeInsets.fromLTRB(12, 4, 12, _buttonSpace + MediaQuery.paddingOf(context).bottom),
+              padding: EdgeInsets.fromLTRB(12, _listMapGap, 12, below),
               child: SizedBox(
-                height: (box.maxHeight * 0.38).clamp(160.0, 340.0),
+                height: mapHeight,
                 child: HomeMapPanel(places: places),
               ),
             ),
@@ -236,14 +247,28 @@ class _ListWithMap extends StatelessWidget {
 
 /// The Tonal home list: what is due as peach hero cards, then the next time
 /// reminder and the nearest place reminder as two big tiles, then everything
-/// else in one shared card.
+/// else in one shared card. The straight line note never scrolls away.
 class _TonalList extends StatelessWidget {
-  const _TonalList({required this.sections, required this.now, this.bottomPadding = 120});
+  const _TonalList({
+    required this.sections,
+    required this.now,
+    this.bottomPadding = 120,
+    this.pinTiles = false,
+    this.noteBelow = false,
+  });
 
   final Map<HomeSection, List<Reminder>> sections;
   final DateTime now;
 
   final double bottomPadding;
+
+  /// Keep the two tiles above the scrolling part, instead of in it after
+  /// the due cards.
+  final bool pinTiles;
+
+  /// Put the note under the list rather than above it, where the New
+  /// reminder button would cover it.
+  final bool noteBelow;
 
   @override
   Widget build(BuildContext context) {
@@ -299,32 +324,47 @@ class _TonalList extends StatelessWidget {
       return ReminderTile(reminder: r, keyFact: fact, caption: caption, onTap: () => showReminderSheet(context, r.id));
     }
 
-    return ListView(
-      padding: EdgeInsets.fromLTRB(12, 2, 12, bottomPadding),
-      children: [
-        for (final r in due) Padding(padding: const EdgeInsets.only(bottom: 8), child: card(r)),
-        if (tiles.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+    final tileRow = tiles.isEmpty
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(bottom: 12),
             child: IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(child: tile(tiles.first)),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 12),
                   Expanded(child: tiles.length > 1 ? tile(tiles[1]) : const SizedBox.shrink()),
                 ],
               ),
             ),
+          );
+    final note = places.any((r) => away(r) != null)
+        ? const Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: StraightLineNote())
+        : null;
+
+    return Column(
+      children: [
+        if (!noteBelow) ?note,
+        if (pinTiles && tileRow != null)
+          Padding(padding: const EdgeInsets.fromLTRB(12, 2, 12, 0), child: tileRow),
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(12, 2, 12, bottomPadding),
+            children: [
+              for (final r in due) Padding(padding: const EdgeInsets.only(bottom: 12), child: card(r)),
+              if (!pinTiles) ?tileRow,
+              if (rest.isNotEmpty)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(children: [for (final r in rest) card(r, grouped: true)]),
+                  ),
+                ),
+            ],
           ),
-        if (rest.isNotEmpty)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Column(children: [for (final r in rest) card(r, grouped: true)]),
-            ),
-          ),
-        if (places.any((r) => away(r) != null)) const StraightLineNote(),
+        ),
+        if (noteBelow) ?note,
       ],
     );
   }

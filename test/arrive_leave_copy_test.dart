@@ -9,6 +9,7 @@ import 'package:location_based_reminder/app/app_services.dart';
 import 'package:location_based_reminder/features/location/domain/geofence_evaluator.dart';
 import 'package:location_based_reminder/features/reminders/domain/reminder_timing.dart';
 import 'package:location_based_reminder/features/reminders/model/reminder.dart';
+import 'package:location_based_reminder/features/reminders/ui/widgets/reminder_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -97,6 +98,11 @@ void main() {
     return app;
   }
 
+  Position here() => Position(
+        latitude: away, longitude: lng, timestamp: start, accuracy: 5, altitude: 0,
+        altitudeAccuracy: 0, heading: 0, headingAccuracy: 0, speed: 0, speedAccuracy: 0,
+      );
+
   testWidgets('All keeps the map in place while the list scrolls; other tabs have none', (tester) async {
     await pump(tester, [for (var i = 0; i < 15; i++) office(id: 'n$i')]);
     final before = tester.getRect(find.byType(GoogleMap));
@@ -110,6 +116,30 @@ void main() {
     expect(find.byType(GoogleMap), findsNothing);
   });
 
+  testWidgets('All: only the list scrolls, not the two tiles or the note', (tester) async {
+    final app = await pump(tester, [for (var i = 0; i < 15; i++) office(id: 'n$i')]);
+    app.monitor.lastPosition = here();
+    await app.store.upsert(office(id: 'n0'));
+    await tester.pumpAndSettle();
+    final note = find.text('Distances are in a straight line, not by road.');
+    final fixed = [find.byType(ReminderTile).first, find.byType(ReminderTile).last, note, find.byType(GoogleMap)];
+    final before = [for (final f in fixed) tester.getRect(f)];
+    final row = find.byType(ReminderCard).first;
+    final rowTop = tester.getRect(row).top;
+    await tester.drag(find.byType(ListView).last, const Offset(0, -100));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(row).top, lessThan(rowTop));
+    expect([for (final f in fixed) tester.getRect(f)], before);
+    expect(before[3].top - before[2].bottom, greaterThanOrEqualTo(16));
+  });
+
+  testWidgets('All: large text on a small phone does not overflow', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pump(tester, [for (var i = 0; i < 6; i++) office(id: 'n$i')], size: const Size(1080, 1920));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('no room (landscape): the list keeps the whole height', (tester) async {
     await pump(tester, [office()], size: const Size(2400, 1080));
     expect(find.byType(GoogleMap), findsNothing);
@@ -119,10 +149,7 @@ void main() {
     final app = await pump(tester, [office()]);
     const note = 'Distances are in a straight line, not by road.';
     expect(find.text(note), findsNothing);
-    app.monitor.lastPosition = Position(
-      latitude: away, longitude: lng, timestamp: start, accuracy: 5, altitude: 0,
-      altitudeAccuracy: 0, heading: 0, headingAccuracy: 0, speed: 0, speedAccuracy: 0,
-    );
+    app.monitor.lastPosition = here();
     await app.store.upsert(office());
     await tester.pumpAndSettle();
     expect(find.text(note), findsOneWidget);
