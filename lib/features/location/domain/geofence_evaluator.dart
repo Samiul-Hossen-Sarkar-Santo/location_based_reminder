@@ -1,5 +1,6 @@
 import 'package:latlong2/latlong.dart';
 
+import '../../reminders/domain/reminder_timing.dart';
 import '../../reminders/model/reminder.dart';
 
 /// Per-reminder memory between location updates.
@@ -65,6 +66,15 @@ class GeofenceEvaluator {
 
   Map<String, Object> toJson() => _state.map((k, v) => MapEntry(k, v.toJson()));
 
+  /// "At most once a day" and it already went off today, or its last day
+  /// has passed.
+  static bool _quietToday(Reminder r, DateTime now) {
+    if (!r.repeat) return false;
+    if (r.isPastRepeatEnd(now)) return true;
+    final last = r.lastTriggeredAt;
+    return r.oncePerDay && last != null && last.year == now.year && last.month == now.month && last.day == now.day;
+  }
+
   /// Returns the reminders that should go off now.
   List<Reminder> evaluate(
     Iterable<Reminder> reminders,
@@ -101,7 +111,9 @@ class GeofenceEvaluator {
 
       var pending = (prev?.pending ?? false) && stillApplies;
       final open = r.window?.contains(now) ?? true;
-      if ((transition || pending) && open) {
+      if (_quietToday(r, now)) {
+        pending = false;
+      } else if ((transition || pending) && open) {
         fired.add(r);
         pending = false;
       } else if (transition && !open) {

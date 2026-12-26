@@ -7,6 +7,7 @@ import '../../app/theme.dart';
 import '../../core/l10n/strings.dart';
 import '../location/domain/shared_place.dart';
 import '../location/ui/map_picker.dart';
+import '../reminders/domain/reminder_timing.dart';
 import '../reminders/model/reminder.dart';
 import '../reminders/ui/reminder_actions.dart';
 import '../reminders/ui/widgets/reminder_sheet.dart';
@@ -52,12 +53,17 @@ class _EditorScreenState extends State<EditorScreen> {
   // time
   late DateTime _dueAt;
   late Recurrence _recurrence;
+  late int _interval;
+  late Set<int> _weekdays;
+  TimeWindow? _hours; // hourly repeats
+  DateTime? _repeatUntil; // both kinds
   late List<int> _headsUps;
   // place
   LatLng? _point;
   late double _radius;
   late TriggerType _trigger;
   late bool _repeat;
+  late bool _oncePerDay;
   TimeWindow? _window;
 
   bool _locating = false;
@@ -82,6 +88,9 @@ class _EditorScreenState extends State<EditorScreen> {
 
     _dueAt = e?.dueAt ?? v?.when ?? _defaultTime();
     _recurrence = e?.recurrence ?? Recurrence.none;
+    _interval = e?.interval ?? 1;
+    _weekdays = {...?e?.weekdays};
+    _repeatUntil = e?.repeatUntil;
     _headsUps = [...(e?.preReminders ?? settings.defaultHeadsUps)];
 
     if (e?.hasPlace == true) _point = LatLng(e!.latitude!, e.longitude!);
@@ -89,7 +98,12 @@ class _EditorScreenState extends State<EditorScreen> {
     _radius = e?.radiusMeters ?? 150;
     _trigger = e?.trigger ?? TriggerType.arrive;
     _repeat = e?.repeat ?? false;
-    _window = e?.window;
+    _oncePerDay = e?.oncePerDay ?? false;
+    if (e?.isTime == true) {
+      _hours = e!.window;
+    } else {
+      _window = e?.window;
+    }
 
     if (_isNew && _kind == ReminderKind.place && _point == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _useMyLocation(quiet: shared != null));
@@ -169,7 +183,24 @@ class _EditorScreenState extends State<EditorScreen> {
       clearCompleted: true,
     );
     if (_kind == ReminderKind.time) {
-      r = r.copyWith(dueAt: _dueAt, recurrence: _recurrence, preReminders: [..._headsUps]);
+      final hourly = _recurrence == Recurrence.hourly;
+      final until = _recurrence == Recurrence.none ? null : _repeatUntil;
+      r = r.copyWith(
+        dueAt: _dueAt,
+        recurrence: _recurrence,
+        interval: _interval,
+        weekdays: _weekdays,
+        window: hourly ? _hours : null,
+        clearWindow: !hourly || _hours == null,
+        repeatUntil: until,
+        clearRepeatUntil: until == null,
+        preReminders: hourly ? const [] : [..._headsUps],
+      );
+      // The conditions can rule out every single occurrence.
+      if (r.occurrenceAfter(_dueAt.subtract(const Duration(minutes: 1))) == null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.neverGoesOff)));
+        return;
+      }
     } else {
       r = r.copyWith(
         latitude: _point!.latitude,
@@ -178,12 +209,15 @@ class _EditorScreenState extends State<EditorScreen> {
         radiusMeters: _radius,
         trigger: _trigger,
         repeat: _repeat,
+        oncePerDay: _oncePerDay,
+        repeatUntil: _repeat ? _repeatUntil : null,
+        clearRepeatUntil: !_repeat || _repeatUntil == null,
         window: _window,
         clearWindow: _window == null,
       );
     }
     if (scheduleChanged) {
-      r = r.copyWith(clearDoneUntil: true, clearSnooze: true, clearFiredAt: true);
+      r = r.copyWith(clearDoneUntil: true, clearSnooze: true, clearFiredAt: true, clearLastTriggered: true);
     }
     await app.engine.save(r);
     if (mounted) Navigator.of(context).pop();
@@ -281,9 +315,20 @@ class _EditorScreenState extends State<EditorScreen> {
               TimeSection(
                 dueAt: _dueAt,
                 recurrence: _recurrence,
+                interval: _interval,
+                weekdays: _weekdays,
+                window: _hours,
+                repeatUntil: _repeatUntil,
                 headsUps: _headsUps,
                 onDueAtChanged: (v) => setState(() => _dueAt = v),
-                onRecurrenceChanged: (v) => setState(() => _recurrence = v),
+                onRecurrenceChanged: (v) => setState(() {
+                  _recurrence = v;
+                  _interval = 1;
+                }),
+                onIntervalChanged: (v) => setState(() => _interval = v),
+                onWeekdaysChanged: (v) => setState(() => _weekdays = v),
+                onWindowChanged: (v) => setState(() => _hours = v),
+                onRepeatUntilChanged: (v) => setState(() => _repeatUntil = v),
                 onHeadsUpsChanged: (v) => setState(() => _headsUps = v),
               )
             else
@@ -294,6 +339,8 @@ class _EditorScreenState extends State<EditorScreen> {
                 radius: _radius,
                 trigger: _trigger,
                 repeat: _repeat,
+                oncePerDay: _oncePerDay,
+                repeatUntil: _repeatUntil,
                 window: _window,
                 locating: _locating,
                 onPointChanged: (p) => setState(() => _point = p),
@@ -307,6 +354,8 @@ class _EditorScreenState extends State<EditorScreen> {
                 onRadiusChanged: (v) => setState(() => _radius = v),
                 onTriggerChanged: (v) => setState(() => _trigger = v),
                 onRepeatChanged: (v) => setState(() => _repeat = v),
+                onOncePerDayChanged: (v) => setState(() => _oncePerDay = v),
+                onRepeatUntilChanged: (v) => setState(() => _repeatUntil = v),
                 onWindowChanged: (v) => setState(() => _window = v),
                 onUseMyLocation: _useMyLocation,
                 onMapReady: () {

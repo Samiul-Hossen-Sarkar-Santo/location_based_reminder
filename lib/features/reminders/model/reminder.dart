@@ -9,7 +9,7 @@ enum ReminderKind { time, place }
 enum TriggerType { arrive, leave }
 
 /// How a time reminder repeats.
-enum Recurrence { none, daily, weekly, monthly, yearly }
+enum Recurrence { none, hourly, daily, weekly, monthly, yearly }
 
 /// A reminder, either for a time (optionally repeating, with heads-ups
 /// before it) or for a place (arrive / leave).
@@ -23,6 +23,9 @@ class Reminder {
     // time
     this.dueAt,
     this.recurrence = Recurrence.none,
+    this.interval = 1,
+    this.weekdays = const {},
+    this.repeatUntil,
     this.preReminders = const [],
     this.doneUntil,
     this.snoozedUntil,
@@ -33,6 +36,7 @@ class Reminder {
     this.placeName = '',
     this.trigger = TriggerType.arrive,
     this.repeat = false,
+    this.oncePerDay = false,
     this.window,
     this.firedAt,
     // common
@@ -51,6 +55,16 @@ class Reminder {
   final DateTime? dueAt;
   final Recurrence recurrence;
 
+  /// Every [interval] hours / days / weeks / months / years.
+  final int interval;
+
+  /// Daily repeats: only on these DateTime.weekday values. Empty = all.
+  /// Read it through [repeatDays].
+  final Set<int> weekdays;
+
+  /// Repeating reminders of both kinds: the last day they may go off.
+  final DateTime? repeatUntil;
+
   /// Heads-ups before each occurrence, in minutes (e.g. 43200 = 30 days).
   final List<int> preReminders;
 
@@ -66,6 +80,12 @@ class Reminder {
 
   /// Place reminders: keep watching after it has been marked done.
   final bool repeat;
+
+  /// With [repeat]: stay quiet after the first time each day.
+  final bool oncePerDay;
+
+  /// Place reminders: when they may go off. Hourly time reminders: the hours
+  /// (and days) they run through.
   final TimeWindow? window;
 
   /// Place reminders: when it went off. Non-null = waiting to be handled.
@@ -76,6 +96,19 @@ class Reminder {
   /// Finished for good (one-time reminder done). Shown under "Done".
   final DateTime? completedAt;
   final DateTime? lastTriggeredAt;
+
+  /// Days a daily reminder is limited to. Only for a plain "every day":
+  /// combined with "every 7 days" the two could rule each other out.
+  Set<int> get repeatDays => recurrence == Recurrence.daily && interval == 1 ? weekdays : const {};
+
+  static int maxInterval(Recurrence r) => switch (r) {
+        Recurrence.none => 1,
+        Recurrence.hourly => 12,
+        Recurrence.daily => 90,
+        Recurrence.weekly => 26,
+        Recurrence.monthly => 24,
+        Recurrence.yearly => 10,
+      };
 
   bool get isTime => kind == ReminderKind.time;
   bool get isPlace => kind == ReminderKind.place;
@@ -93,6 +126,10 @@ class Reminder {
     String? note,
     DateTime? dueAt,
     Recurrence? recurrence,
+    int? interval,
+    Set<int>? weekdays,
+    DateTime? repeatUntil,
+    bool clearRepeatUntil = false,
     List<int>? preReminders,
     DateTime? doneUntil,
     bool clearDoneUntil = false,
@@ -104,6 +141,7 @@ class Reminder {
     String? placeName,
     TriggerType? trigger,
     bool? repeat,
+    bool? oncePerDay,
     TimeWindow? window,
     bool clearWindow = false,
     DateTime? firedAt,
@@ -112,6 +150,7 @@ class Reminder {
     DateTime? completedAt,
     bool clearCompleted = false,
     DateTime? lastTriggeredAt,
+    bool clearLastTriggered = false,
   }) {
     return Reminder(
       id: id,
@@ -121,6 +160,9 @@ class Reminder {
       createdAt: createdAt,
       dueAt: dueAt ?? this.dueAt,
       recurrence: recurrence ?? this.recurrence,
+      interval: interval ?? this.interval,
+      weekdays: weekdays ?? this.weekdays,
+      repeatUntil: clearRepeatUntil ? null : (repeatUntil ?? this.repeatUntil),
       preReminders: preReminders ?? this.preReminders,
       doneUntil: clearDoneUntil ? null : (doneUntil ?? this.doneUntil),
       snoozedUntil: clearSnooze ? null : (snoozedUntil ?? this.snoozedUntil),
@@ -130,11 +172,12 @@ class Reminder {
       placeName: placeName ?? this.placeName,
       trigger: trigger ?? this.trigger,
       repeat: repeat ?? this.repeat,
+      oncePerDay: oncePerDay ?? this.oncePerDay,
       window: clearWindow ? null : (window ?? this.window),
       firedAt: clearFiredAt ? null : (firedAt ?? this.firedAt),
       enabled: enabled ?? this.enabled,
       completedAt: clearCompleted ? null : (completedAt ?? this.completedAt),
-      lastTriggeredAt: lastTriggeredAt ?? this.lastTriggeredAt,
+      lastTriggeredAt: clearLastTriggered ? null : (lastTriggeredAt ?? this.lastTriggeredAt),
     );
   }
 
@@ -149,6 +192,9 @@ class Reminder {
         'createdAt': _date(createdAt),
         'dueAt': _date(dueAt),
         'recurrence': recurrence.name,
+        'interval': interval,
+        'weekdays': weekdays.toList()..sort(),
+        'repeatUntil': _date(repeatUntil),
         'preReminders': preReminders,
         'doneUntil': _date(doneUntil),
         'snoozedUntil': _date(snoozedUntil),
@@ -158,6 +204,7 @@ class Reminder {
         'placeName': placeName,
         'trigger': trigger.name,
         'repeat': repeat,
+        'oncePerDay': oncePerDay,
         'window': window?.toJson(),
         'firedAt': _date(firedAt),
         'enabled': enabled,
@@ -169,6 +216,7 @@ class Reminder {
   factory Reminder.fromJson(Map<String, dynamic> j) {
     T byName<T extends Enum>(List<T> values, Object? name, T fallback) =>
         values.firstWhere((v) => v.name == name, orElse: () => fallback);
+    final recurrence = byName(Recurrence.values, j['recurrence'], Recurrence.none);
     return Reminder(
       id: j['id'] as String,
       kind: byName(ReminderKind.values, j['kind'], ReminderKind.place),
@@ -176,7 +224,10 @@ class Reminder {
       note: j['note'] as String? ?? '',
       createdAt: _parse(j['createdAt']) ?? DateTime.now(),
       dueAt: _parse(j['dueAt']),
-      recurrence: byName(Recurrence.values, j['recurrence'], Recurrence.none),
+      recurrence: recurrence,
+      interval: ((j['interval'] as num?)?.toInt() ?? 1).clamp(1, maxInterval(recurrence)),
+      weekdays: ((j['weekdays'] as List?) ?? const []).map((e) => (e as num).toInt()).toSet(),
+      repeatUntil: _parse(j['repeatUntil']),
       preReminders: ((j['preReminders'] as List?) ?? const [])
           .map((e) => (e as num).toInt())
           .toList(),
@@ -188,6 +239,7 @@ class Reminder {
       placeName: j['placeName'] as String? ?? '',
       trigger: byName(TriggerType.values, j['trigger'], TriggerType.arrive),
       repeat: j['repeat'] as bool? ?? false,
+      oncePerDay: j['oncePerDay'] as bool? ?? false,
       window: j['window'] is Map
           ? TimeWindow.fromJson((j['window'] as Map).cast<String, dynamic>())
           : null,

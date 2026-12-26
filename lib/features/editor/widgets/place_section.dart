@@ -8,6 +8,7 @@ import '../../../core/widgets/section_card.dart';
 import '../../location/ui/map_picker.dart';
 import '../../location/ui/place_search_field.dart';
 import '../../reminders/model/reminder.dart';
+import 'repeat_conditions.dart';
 import 'time_window_editor.dart';
 
 /// Where and when for a place reminder: search, map, radius, arrive/leave,
@@ -21,6 +22,8 @@ class PlaceSection extends StatelessWidget {
     required this.radius,
     required this.trigger,
     required this.repeat,
+    required this.oncePerDay,
+    required this.repeatUntil,
     required this.window,
     required this.locating,
     required this.onPointChanged,
@@ -28,6 +31,8 @@ class PlaceSection extends StatelessWidget {
     required this.onRadiusChanged,
     required this.onTriggerChanged,
     required this.onRepeatChanged,
+    required this.onOncePerDayChanged,
+    required this.onRepeatUntilChanged,
     required this.onWindowChanged,
     required this.onUseMyLocation,
     required this.onMapReady,
@@ -39,6 +44,8 @@ class PlaceSection extends StatelessWidget {
   final double radius;
   final TriggerType trigger;
   final bool repeat;
+  final bool oncePerDay;
+  final DateTime? repeatUntil;
   final TimeWindow? window;
   final bool locating;
   final ValueChanged<LatLng> onPointChanged;
@@ -46,6 +53,8 @@ class PlaceSection extends StatelessWidget {
   final ValueChanged<double> onRadiusChanged;
   final ValueChanged<TriggerType> onTriggerChanged;
   final ValueChanged<bool> onRepeatChanged;
+  final ValueChanged<bool> onOncePerDayChanged;
+  final ValueChanged<DateTime?> onRepeatUntilChanged;
   final ValueChanged<TimeWindow?> onWindowChanged;
   final VoidCallback onUseMyLocation;
   final VoidCallback onMapReady;
@@ -162,6 +171,18 @@ class PlaceSection extends StatelessWidget {
               value: repeat,
               onChanged: onRepeatChanged,
             ),
+            if (repeat) ...[
+              SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                title: Text(s.oncePerDay),
+                value: oncePerDay,
+                onChanged: onOncePerDayChanged,
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: RepeatEndTile(value: repeatUntil, earliest: DateTime.now(), onChanged: onRepeatUntilChanged),
+              ),
+            ],
             TimeWindowEditor(value: window, onChanged: onWindowChanged),
           ],
         ),
