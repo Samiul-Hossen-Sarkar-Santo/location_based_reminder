@@ -69,6 +69,11 @@ class ReminderEngine extends ChangeNotifier {
   Future<void> _sync() async {
     await _applyNativeEvents();
     final t = now;
+    // Repeats whose end date has passed move to Done.
+    await store.upsertAll([
+      for (final r in store.all)
+        if (r.hasEnded(t)) r.copyWith(completedAt: t),
+    ]);
     final reminders = store.all;
 
     // 1. Must-handle notifications: show what is due, remove what is not.
@@ -225,6 +230,8 @@ class ReminderEngine extends ChangeNotifier {
     if (r.isTime && r.recurrence == Recurrence.none) {
       restored = restored.copyWith(clearDoneUntil: true);
     }
+    // Its end date has passed, which would finish it again at once.
+    if (restored.hasEnded(now)) restored = restored.copyWith(clearRepeatUntil: true);
     return store.upsert(restored);
   }
 

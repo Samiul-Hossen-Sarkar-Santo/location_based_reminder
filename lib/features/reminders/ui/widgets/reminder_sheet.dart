@@ -52,13 +52,13 @@ class ReminderSheet extends StatelessWidget {
 
     final rows = <(IconData, String)>[
       if (r.isTime) (Icons.event, text.headline(r, now)),
-      if (r.isTime && r.recurrence != Recurrence.none) (Icons.repeat, text.recurrence(r.recurrence)),
+      if (r.isTime && r.recurrence != Recurrence.none) (Icons.repeat, text.repeatRule(r)),
       if (r.isTime && r.preReminders.isNotEmpty)
         (Icons.notifications_active_outlined, r.preReminders.map((m) => s.before(f.offset(m))).join(' · ')),
       if (r.isPlace) (r.trigger == TriggerType.arrive ? Icons.login : Icons.logout, text.trigger(r)),
       if (r.isPlace) (Icons.radio_button_checked, s.radius(r.radiusMeters.round())),
       if (r.isPlace && r.window != null) (Icons.schedule, text.window(r.window!)),
-      if (r.isPlace && r.repeat) (Icons.repeat, s.keepAfterDoneHint),
+      if (r.isPlace && r.repeat) (Icons.repeat, text.placeRepeat(r)),
       if (r.isCompleted) (Icons.check_circle_outline, text.headline(r, now)),
     ];
 

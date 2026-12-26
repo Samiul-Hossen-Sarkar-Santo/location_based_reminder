@@ -47,6 +47,11 @@ class AlarmPlan {
   /// it keeps going off even if the app is not opened for a while.
   static const occurrencesAhead = 3;
 
+  /// Hourly reminders need far more, or they would go quiet within hours.
+  /// They share [hourlyBudget] so they cannot crowd out everything else.
+  static const hourlyAhead = 48;
+  static const hourlyBudget = 96;
+
   /// Android caps alarms per app (500); stay well below.
   static const maxAlarms = 200;
 
@@ -56,6 +61,10 @@ class AlarmPlan {
 
   List<PlannedAlarm> build(Iterable<Reminder> reminders, DateTime now) {
     final out = <PlannedAlarm>[];
+    final hourly = reminders
+        .where((r) => r.isTime && r.enabled && !r.isCompleted && r.recurrence == Recurrence.hourly)
+        .length;
+    final perHourly = hourly == 0 ? 0 : (hourlyBudget ~/ hourly).clamp(occurrencesAhead, hourlyAhead);
     for (final r in reminders) {
       if (!r.isTime || !r.enabled || r.isCompleted || r.dueAt == null) continue;
 
@@ -75,7 +84,8 @@ class AlarmPlan {
       if (r.doneUntil != null && r.doneUntil!.isAfter(from)) from = r.doneUntil!;
       // Heads-ups are relative to occurrences that may be weeks away, so
       // look at occurrences after the later of now / doneUntil.
-      for (var i = 0; i < occurrencesAhead; i++) {
+      final ahead = r.recurrence == Recurrence.hourly ? perHourly : occurrencesAhead;
+      for (var i = 0; i < ahead; i++) {
         final occ = r.occurrenceAfter(from);
         if (occ == null) break;
         from = occ;

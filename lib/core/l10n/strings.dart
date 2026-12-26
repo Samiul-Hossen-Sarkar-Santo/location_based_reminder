@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_scope.dart';
+import '../../features/reminders/model/reminder.dart' show Recurrence;
 
 /// Supported app languages.
 enum AppLanguage {
@@ -151,6 +152,28 @@ class S {
   String get from => _('From', 'শুরু');
   String get to => _('To', 'শেষ');
   String get everyDay => _('Every day', 'প্রতিদিন');
+  // Conditions on repeats.
+  String get repeatHourly => _('Every hour', 'প্রতি ঘণ্টায়');
+  String everyN(Recurrence r, int c) => switch (r) {
+        Recurrence.none => repeatNever,
+        Recurrence.hourly => _('Every ${n(c)} hours', 'প্রতি ${n(c)} ঘণ্টায়'),
+        Recurrence.daily => _('Every ${n(c)} days', 'প্রতি ${n(c)} দিনে'),
+        Recurrence.weekly => _('Every ${n(c)} weeks', 'প্রতি ${n(c)} সপ্তাহে'),
+        Recurrence.monthly => _('Every ${n(c)} months', 'প্রতি ${n(c)} মাসে'),
+        Recurrence.yearly => _('Every ${n(c)} years', 'প্রতি ${n(c)} বছরে'),
+      };
+  String get lessOften => _('Less often', 'আরও কম ঘন ঘন');
+  String get moreOften => _('More often', 'আরও ঘন ঘন');
+  String get onlyCertainHoursHint => _('Counts from the start time each day.', 'প্রতিদিন শুরুর সময় থেকে গোনা হবে।');
+  String get repeatEnds => _('Last day', 'শেষ দিন');
+  String get repeatEndsNever => _('No end', 'শেষ নেই');
+  String get repeatEndsClear => _('Remove last day', 'শেষ দিন বাদ দিন');
+  String until(String date) => _('until $date', '$date পর্যন্ত');
+  String get oncePerDay => _('At most once a day', 'দিনে সর্বোচ্চ একবার');
+  String get neverGoesOff => _(
+        'This would never go off. Check the days and the last day.',
+        'এটি কখনোই মনে করাবে না। দিন ও শেষ দিন দেখে নিন।',
+      );
   String get weekdaysOnly => _('Weekdays', 'কর্মদিবস');
 
   // ---- details / cards ----------------------------------------------------

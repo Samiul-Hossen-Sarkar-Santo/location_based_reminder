@@ -62,7 +62,7 @@ class ReminderCard extends StatelessWidget {
             label: text.headline(r, now),
             // The key fact, set huge: the time it was due. Places have none
             // worth more than the label.
-            keyFact: r.isTime && r.dueAt != null ? app.format.time(r.dueAt!) : null,
+            keyFact: r.isTime && r.dueAt != null ? app.format.time(r.dueOccurrence(now) ?? r.dueAt!) : null,
             onTap: onTap,
             onDone: onDone,
             onSnooze: onSnooze,

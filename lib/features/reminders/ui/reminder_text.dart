@@ -13,11 +13,28 @@ class ReminderText {
 
   String recurrence(Recurrence r) => switch (r) {
         Recurrence.none => s.repeatNever,
+        Recurrence.hourly => s.repeatHourly,
         Recurrence.daily => s.repeatDaily,
         Recurrence.weekly => s.repeatWeekly,
         Recurrence.monthly => s.repeatMonthly,
         Recurrence.yearly => s.repeatYearly,
       };
+
+  /// "Every week", "Every 2 weeks".
+  String every(Recurrence r, int interval) => interval == 1 ? recurrence(r) : s.everyN(r, interval);
+
+  /// The whole rule: "Every 2 hours · 9:00–17:00 · Weekdays · until 5 Jan".
+  String repeatRule(Reminder r) => [
+        r.repeatDays.isEmpty ? every(r.recurrence, r.interval) : weekdays(r.repeatDays),
+        if (r.recurrence == Recurrence.hourly && r.window != null) window(r.window!),
+        if (r.repeatUntil != null) s.until(f.date(r.repeatUntil!)),
+      ].join(' · ');
+
+  /// The same for a place reminder that keeps watching.
+  String placeRepeat(Reminder r) => [
+        r.oncePerDay ? s.oncePerDay : s.keepAfterDone,
+        if (r.repeatUntil != null) s.until(f.date(r.repeatUntil!)),
+      ].join(' · ');
 
   String placeLabel(Reminder r) => r.placeName.isNotEmpty
       ? r.placeName
@@ -51,9 +68,9 @@ class ReminderText {
 
   /// Small extra facts: repeat, heads-ups, active hours.
   List<String> facts(Reminder r) => [
-        if (r.isTime && r.recurrence != Recurrence.none) recurrence(r.recurrence),
+        if (r.isTime && r.recurrence != Recurrence.none) repeatRule(r),
         if (r.isTime && r.preReminders.isNotEmpty) s.headsUpCount(r.preReminders.length),
-        if (r.isPlace && r.repeat) s.keepAfterDone,
+        if (r.isPlace && r.repeat) placeRepeat(r),
         if (r.isPlace && r.window != null) window(r.window!),
       ];
 
