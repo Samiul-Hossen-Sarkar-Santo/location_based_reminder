@@ -68,6 +68,32 @@ class SettingsStore extends ChangeNotifier {
         () => _prefs.setStringList(_kHeadsUps, v.map((e) => '$e').toList()),
       );
 
+  /// For the export file. Same names are read back by [applyJson].
+  Map<String, dynamic> toJson() => {
+        'theme': _themeMode.name,
+        'accent': _accent,
+        'language': _language.code,
+        'snoozeMinutes': _snoozeMinutes,
+        'gpsOnly': _gpsOnly,
+        'defaultHeadsUps': _defaultHeadsUps,
+      };
+
+  /// Applies settings from an export file. Anything missing or not
+  /// understood keeps its current value.
+  void applyJson(Map<String, dynamic> j) {
+    final theme = ThemeMode.values.asNameMap()[j['theme']];
+    if (theme != null) themeMode = theme;
+    if (j['accent'] case final int v when v >= 0 && v < accentColors.length) accentIndex = v;
+    if (j['language'] case final String v when AppLanguage.values.any((l) => l.code == v)) {
+      language = AppLanguage.fromCode(v);
+    }
+    if (j['snoozeMinutes'] case final int v when snoozeChoices.contains(v)) snoozeMinutes = v;
+    if (j['gpsOnly'] case final bool v) gpsOnly = v;
+    if (j['defaultHeadsUps'] case final List<dynamic> v) {
+      defaultHeadsUps = v.whereType<int>().where((m) => m > 0).toList();
+    }
+  }
+
   void _update(void Function() apply, Future<bool> Function() persist) {
     apply();
     notifyListeners();

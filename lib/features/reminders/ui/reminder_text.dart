@@ -45,7 +45,7 @@ class ReminderText {
           : s.yourPlace;
 
   String trigger(Reminder r) =>
-      '${r.trigger == TriggerType.arrive ? s.arriveAt : s.leave}: ${placeLabel(r)}';
+      '${s.triggerName(r.shownTrigger)}: ${placeLabel(r)}';
 
   String weekdays(Set<int> days) {
     if (days.isEmpty || days.length == 7) return s.everyDay;

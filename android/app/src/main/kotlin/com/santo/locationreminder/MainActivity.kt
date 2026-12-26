@@ -167,6 +167,21 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 "openMapsUrl" -> result.success(openMapsUrl(call.arguments as String))
+                "saveFile" -> {
+                    val text = call.argument<String>("text")!!
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("application/json")
+                        .putExtra(Intent.EXTRA_TITLE, call.argument<String>("name"))
+                    askForFile(FileRequest(result, text), intent)
+                }
+                "openFile" -> {
+                    // Any type: some apps do not label .json files as JSON.
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("*/*")
+                    askForFile(FileRequest(result, null), intent)
+                }
                 "openAutostart" -> result.success(openAutostart())
                 "openAppSettings" -> {
                     openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
@@ -229,6 +244,61 @@ class MainActivity : FlutterActivity() {
         if (requestCode == REQ_NOTIFICATIONS) {
             pendingPermission?.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
             pendingPermission = null
+        }
+    }
+
+    /** A file being chosen: [text] to write to it, or null to read it. */
+    private class FileRequest(val result: MethodChannel.Result, val text: String?) {
+        fun cancel() = result.success(if (text != null) false else mapOf("cancelled" to true))
+    }
+
+    @Suppress("DEPRECATION")
+    private fun askForFile(request: FileRequest, intent: Intent) {
+        // Throws if there is no file picker; handle() reports that.
+        startActivityForResult(intent, REQ_FILE)
+        pendingFile?.cancel()
+        pendingFile = request
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != REQ_FILE) {
+            super.onActivityResult(requestCode, resultCode, data)
+            return
+        }
+        val request = pendingFile ?: return
+        pendingFile = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) {
+            request.cancel()
+            return
+        }
+        // Off the main thread: the file may live in a cloud drive.
+        val resolver = applicationContext.contentResolver
+        Thread {
+            val answer: Any? = try {
+                if (request.text != null) {
+                    resolver.openOutputStream(uri, "wt")!!.use { it.write(request.text.toByteArray()) }
+                    true
+                } else {
+                    mapOf("text" to resolver.openInputStream(uri)!!.use { readText(it) })
+                }
+            } catch (e: Exception) {
+                null
+            }
+            Handler(Looper.getMainLooper()).post { request.result.success(answer) }
+        }.start()
+    }
+
+    /** Reads a text file; gives up on anything far too big to be an export. */
+    private fun readText(input: java.io.InputStream): String {
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) return out.toString("UTF-8")
+            out.write(buffer, 0, n)
+            if (out.size() > MAX_FILE_BYTES) throw java.io.IOException("File too large")
         }
     }
 
@@ -306,6 +376,12 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL = "lbr/native"
         private const val ENGINE_ID = "main_engine"
         private const val REQ_NOTIFICATIONS = 4711
+        private const val REQ_FILE = 4712
+        private const val MAX_FILE_BYTES = 10 * 1024 * 1024
+
+        // Static, like the engine: Android may recreate the activity while
+        // the file picker is open.
+        private var pendingFile: FileRequest? = null
 
         @Volatile
         private var pendingAction: JSONObject? = null

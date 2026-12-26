@@ -19,9 +19,12 @@ import 'widgets/time_section.dart';
 /// Create or edit a reminder. One screen for both kinds; a switch at the
 /// top flips between "Time" and "Place".
 class EditorScreen extends StatefulWidget {
-  const EditorScreen({super.key, this.existing, this.kind, this.voice, this.sharedPlace});
+  const EditorScreen({super.key, this.existing, this.copyOf, this.kind, this.voice, this.sharedPlace});
 
   final Reminder? existing;
+
+  /// Start a new reminder filled in like this one.
+  final Reminder? copyOf;
   final ReminderKind? kind;
   final VoiceCommand? voice;
   final SharedPlace? sharedPlace;
@@ -29,12 +32,13 @@ class EditorScreen extends StatefulWidget {
   static Future<void> open(
     BuildContext context, {
     Reminder? existing,
+    Reminder? copyOf,
     ReminderKind? kind,
     VoiceCommand? voice,
     SharedPlace? sharedPlace,
   }) {
     return Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => EditorScreen(existing: existing, kind: kind, voice: voice, sharedPlace: sharedPlace),
+      builder: (_) => EditorScreen(existing: existing, copyOf: copyOf, kind: kind, voice: voice, sharedPlace: sharedPlace),
     ));
   }
 
@@ -75,7 +79,7 @@ class _EditorScreenState extends State<EditorScreen> {
   @override
   void initState() {
     super.initState();
-    final e = widget.existing;
+    final e = widget.existing ?? widget.copyOf;
     final v = widget.voice;
     final shared = widget.sharedPlace;
     final settings = AppScope.read(context).settings;
@@ -89,6 +93,10 @@ class _EditorScreenState extends State<EditorScreen> {
 
     _dueAt = e?.dueAt ?? v?.when ?? _defaultTime();
     _recurrence = e?.recurrence ?? Recurrence.none;
+    // A copy of something already over would be due the moment it is saved.
+    if (widget.copyOf != null && _recurrence == Recurrence.none && !_dueAt.isAfter(DateTime.now())) {
+      _dueAt = _defaultTime();
+    }
     _interval = e?.interval ?? 1;
     _weekdays = {...?e?.weekdays};
     _repeatUntil = e?.repeatUntil;
@@ -107,7 +115,7 @@ class _EditorScreenState extends State<EditorScreen> {
       _window = e?.window;
     }
 
-    if (_isNew && _kind == ReminderKind.place && _point == null) {
+    if (_isNew && _kind == ReminderKind.place && _category == null && _point == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _useMyLocation(quiet: shared != null));
     }
   }
@@ -277,7 +285,7 @@ class _EditorScreenState extends State<EditorScreen> {
                 Expanded(
                   child: TextFormField(
                     controller: _title,
-                    autofocus: _isNew && widget.voice == null && widget.sharedPlace == null,
+                    autofocus: _isNew && widget.copyOf == null && widget.voice == null && widget.sharedPlace == null,
                     textCapitalization: TextCapitalization.sentences,
                     minLines: 1,
                     maxLines: 3,

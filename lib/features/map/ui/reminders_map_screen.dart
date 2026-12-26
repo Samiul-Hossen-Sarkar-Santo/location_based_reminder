@@ -11,8 +11,10 @@ import '../../location/ui/map_picker.dart';
 import '../../reminders/model/reminder.dart';
 import '../../reminders/ui/reminder_text.dart';
 import '../../reminders/ui/widgets/reminder_sheet.dart';
+import '../../reminders/ui/widgets/straight_line_note.dart';
 import '../domain/map_places.dart';
 import 'directions_sheet.dart';
+import 'reminder_layers.dart';
 
 /// Every place reminder on one map, with the same reminders in a list
 /// below. Everything the pins do can also be done from the list, so the
@@ -43,29 +45,9 @@ class _RemindersMapScreenState extends State<RemindersMapScreen> {
     super.dispose();
   }
 
-  Future<void> _camera(gm.CameraUpdate update) async {
-    try {
-      await _map?.animateCamera(update);
-    } catch (e) {
-      // The map can refuse to move before it has a size; not worth a message.
-      debugPrint('Map camera: $e');
-    }
-  }
+  Future<void> _camera(gm.CameraUpdate update) => moveCamera(_map, update);
 
-  Future<void> _showAll(List<Reminder> places) async {
-    if (places.isEmpty) return;
-    final b = boundsOf(places.map((r) => LatLng(r.latitude!, r.longitude!)));
-    final sw = gm.LatLng(b.southWest.latitude, b.southWest.longitude);
-    final ne = gm.LatLng(b.northEast.latitude, b.northEast.longitude);
-    // One spot (or almost): a box around it would zoom in far too much.
-    final tiny = ne.latitude - sw.latitude < 0.004 && ne.longitude - sw.longitude < 0.004;
-    await _camera(tiny
-        ? gm.CameraUpdate.newLatLngZoom(
-            gm.LatLng((sw.latitude + ne.latitude) / 2, (sw.longitude + ne.longitude) / 2),
-            15,
-          )
-        : gm.CameraUpdate.newLatLngBounds(gm.LatLngBounds(southwest: sw, northeast: ne), 56));
-  }
+  Future<void> _showAll(List<Reminder> places) => showAllPlaces(_map, places);
 
   Future<void> _goToMe() async {
     final monitor = AppScope.read(context).monitor;
@@ -152,35 +134,14 @@ class _RemindersMapScreenState extends State<RemindersMapScreen> {
           myLocationButtonEnabled: false,
           zoomControlsEnabled: false,
           mapToolbarEnabled: false,
-          circles: {
-            for (final r in places)
-              gm.Circle(
-                circleId: gm.CircleId(r.id),
-                center: gm.LatLng(r.latitude!, r.longitude!),
-                radius: r.radiusMeters,
-                fillColor: MapPicker.ringColor.withValues(alpha: r.enabled ? 0.16 : 0.06),
-                strokeColor: MapPicker.ringColor.withValues(alpha: r.enabled ? 1 : 0.4),
-                strokeWidth: r.id == _selectedId ? 4 : 2,
-              ),
-          },
-          markers: {
-            for (final r in places)
-              gm.Marker(
-                markerId: gm.MarkerId(r.id),
-                position: gm.LatLng(r.latitude!, r.longitude!),
-                alpha: r.enabled ? 1 : 0.5,
-                zIndexInt: r.id == _selectedId ? 1 : 0,
-                icon: gm.BitmapDescriptor.defaultMarkerWithHue(
-                  r.firedAt != null ? gm.BitmapDescriptor.hueOrange : gm.BitmapDescriptor.hueGreen,
-                ),
-                infoWindow: gm.InfoWindow(
-                  title: r.title,
-                  snippet: text.trigger(r),
-                  onTap: () => showReminderSheet(context, r.id),
-                ),
-                onTap: () => _selectFromMap(r),
-              ),
-          },
+          circles: reminderCircles(places, selectedId: _selectedId),
+          markers: reminderMarkers(
+            places,
+            text: text,
+            selectedId: _selectedId,
+            onTap: _selectFromMap,
+            onOpen: (r) => showReminderSheet(context, r.id),
+          ),
         ),
         PositionedDirectional(
           top: 12,
@@ -226,6 +187,7 @@ class _RemindersMapScreenState extends State<RemindersMapScreen> {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
       child: Column(
         children: [
+          if (here != null) const StraightLineNote(),
           for (final r in places)
             Card(
               key: _tileKeys.putIfAbsent(r.id, GlobalKey.new),

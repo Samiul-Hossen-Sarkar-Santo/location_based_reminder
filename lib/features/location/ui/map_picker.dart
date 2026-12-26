@@ -85,7 +85,7 @@ class MapPicker extends StatelessWidget {
               gm.Marker(
                 markerId: const gm.MarkerId('pin'),
                 position: at,
-                icon: gm.BitmapDescriptor.defaultMarkerWithHue(gm.BitmapDescriptor.hueGreen),
+                icon: gm.BitmapDescriptor.defaultMarkerWithHue(gm.BitmapDescriptor.hueRed),
               ),
           },
         ),

@@ -186,7 +186,7 @@ class _NowCard extends StatelessWidget {
     final ink = t.now.onContainer;
     return Material(
       color: t.now.container,
-      borderRadius: BorderRadius.circular(28),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28), side: t.now.edge),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -286,7 +286,11 @@ class _KindIcon extends StatelessWidget {
         ? (reminder.recurrence == Recurrence.none ? Icons.schedule : Icons.event_repeat)
         : reminder.category != null
             ? categoryIcon(reminder.category!)
-            : (reminder.trigger == TriggerType.arrive ? Icons.where_to_vote_outlined : Icons.directions_walk);
+            : switch (reminder.shownTrigger) {
+                TriggerType.arrive => Icons.where_to_vote_outlined,
+                TriggerType.leave => Icons.directions_walk,
+                TriggerType.both => Icons.swap_horiz,
+              };
     return Container(
       width: 40,
       height: 40,
@@ -374,7 +378,7 @@ class ReminderTile extends StatelessWidget {
     final ink = tone.onContainer;
     return Material(
       color: tone.container,
-      borderRadius: BorderRadius.circular(28),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28), side: tone.edge),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,

@@ -19,6 +19,8 @@ ThemeData buildTheme(Brightness brightness) {
   final card = dark ? const Color(0xFF1B1E23) : Colors.white;
   final high = dark ? const Color(0xFF262A30) : const Color(0xFFE4E8EE);
   final field = dark ? const Color(0xFF1F2328) : const Color(0xFFF0F3F6);
+  // Edge of cards, so they stand out from the background.
+  final edge = dark ? const Color(0xFF434A54) : const Color(0xFFC3CCD8);
   final divider = dark ? const Color(0xFF2A2E34) : const Color(0xFFEDF0F3);
 
   final scheme = ColorScheme(
@@ -96,7 +98,10 @@ ThemeData buildTheme(Brightness brightness) {
       elevation: 0,
       margin: EdgeInsets.zero,
       color: card,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: edge),
+      ),
       clipBehavior: Clip.antiAlias,
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -192,6 +197,9 @@ class KindTone {
 
   /// Icons and key facts: on [container], or on a plain card.
   final Color accent;
+
+  /// Outline of a [container] shape.
+  BorderSide get edge => BorderSide(color: accent.withValues(alpha: 0.35));
 
   static KindTone lerp(KindTone a, KindTone b, double t) => KindTone(
         container: Color.lerp(a.container, b.container, t)!,

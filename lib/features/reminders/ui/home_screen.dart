@@ -5,6 +5,8 @@ import '../../../core/ads/banner_ad_slot.dart';
 import '../../../core/l10n/strings.dart';
 import '../../../core/widgets/app_mark.dart';
 import '../../location/ui/location_status_banner.dart';
+import '../../map/domain/map_places.dart';
+import '../../map/ui/home_map_panel.dart';
 import '../../map/ui/reminders_map_screen.dart';
 import '../../settings/ui/settings_screen.dart';
 import '../domain/reminder_timing.dart';
@@ -15,6 +17,7 @@ import 'reminder_text.dart';
 import 'widgets/new_reminder_sheet.dart';
 import 'widgets/reminder_card.dart';
 import 'widgets/reminder_sheet.dart';
+import 'widgets/straight_line_note.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -97,7 +100,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     ? _EmptyState(doneTab: _filter == HomeFilter.done)
                     : _filter == HomeFilter.done
                         ? _SectionList(sections: sections, now: now)
-                        : _TonalList(sections: sections, now: now),
+                        : _filter == HomeFilter.all
+                            ? _ListWithMap(sections: sections, now: now)
+                            : _TonalList(sections: sections, now: now),
               ),
             ],
           );
@@ -194,14 +199,51 @@ class _SectionList extends StatelessWidget {
   }
 }
 
+/// "All": the list scrolls in its own space while the map stays in view
+/// between it and the New reminder button.
+class _ListWithMap extends StatelessWidget {
+  const _ListWithMap({required this.sections, required this.now});
+
+  final Map<HomeSection, List<Reminder>> sections;
+  final DateTime now;
+
+  /// Room for the New reminder button (56 high, 16 from the edge).
+  static const _buttonSpace = 84.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final places = mapReminders(AppScope.of(context).store.all);
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Nothing to pin, or (landscape, split screen) no room to spare.
+        if (places.isEmpty || box.maxHeight < 420) return _TonalList(sections: sections, now: now);
+        return Column(
+          children: [
+            Expanded(child: _TonalList(sections: sections, now: now, bottomPadding: 8)),
+            Padding(
+              padding: EdgeInsets.fromLTRB(12, 4, 12, _buttonSpace + MediaQuery.paddingOf(context).bottom),
+              child: SizedBox(
+                height: (box.maxHeight * 0.38).clamp(160.0, 340.0),
+                child: HomeMapPanel(places: places),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// The Tonal home list: what is due as peach hero cards, then the next time
 /// reminder and the nearest place reminder as two big tiles, then everything
 /// else in one shared card.
 class _TonalList extends StatelessWidget {
-  const _TonalList({required this.sections, required this.now});
+  const _TonalList({required this.sections, required this.now, this.bottomPadding = 120});
 
   final Map<HomeSection, List<Reminder>> sections;
   final DateTime now;
+
+  final double bottomPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -258,7 +300,7 @@ class _TonalList extends StatelessWidget {
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 2, 12, 120),
+      padding: EdgeInsets.fromLTRB(12, 2, 12, bottomPadding),
       children: [
         for (final r in due) Padding(padding: const EdgeInsets.only(bottom: 8), child: card(r)),
         if (tiles.isNotEmpty)
@@ -282,6 +324,7 @@ class _TonalList extends StatelessWidget {
               child: Column(children: [for (final r in rest) card(r, grouped: true)]),
             ),
           ),
+        if (places.any((r) => away(r) != null)) const StraightLineNote(),
       ],
     );
   }

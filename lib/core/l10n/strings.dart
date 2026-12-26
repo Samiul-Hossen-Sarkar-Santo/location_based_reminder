@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_scope.dart';
-import '../../features/reminders/model/reminder.dart' show Recurrence;
+import '../../features/reminders/model/reminder.dart' show Recurrence, TriggerType;
 import '../../features/location/domain/place_category.dart';
 
 /// Supported app languages.
@@ -69,6 +69,7 @@ class S {
   String get skipNext => _('Skip next', 'পরেরটা বাদ দিন');
   String get snooze => _('Snooze', 'পরে মনে করান');
   String get edit => _('Edit', 'সম্পাদনা');
+  String get copy => _('Make a copy', 'কপি করুন');
   String get delete => _('Delete', 'মুছুন');
   String get deleteReminder => _('Delete reminder', 'রিমাইন্ডার মুছুন');
   String get restore => _('Restore', 'ফিরিয়ে আনুন');
@@ -143,6 +144,7 @@ class S {
   String get upNext => _('Up next', 'এরপর');
   String get whenArrive => _('When I arrive', 'পৌঁছালে');
   String get whenLeave => _('When I leave', 'বের হলে');
+  String get arriveLeaveHint => _('Choose one or both.', 'একটি বা দুটিই বেছে নিন।');
   String get keepAfterDone => _('Every time', 'প্রতিবার');
   String get keepAfterDoneHint => _('Keep watching after it is done', 'সম্পন্ন করার পরও চালু থাকবে');
   String get onlyCertainTimes => _('Only at certain times', 'শুধু নির্দিষ্ট সময়ে');
@@ -203,7 +205,13 @@ class S {
 
   // ---- details / cards ----------------------------------------------------
   String get arriveAt => _('Arrive at', 'পৌঁছালে');
+  String get arriveOrLeave => _('Arrive or leave', 'পৌঁছালে বা বের হলে');
   String get leave => _('Leave', 'বের হলে');
+  String triggerName(TriggerType t) => switch (t) {
+        TriggerType.arrive => arriveAt,
+        TriggerType.leave => leave,
+        TriggerType.both => arriveOrLeave,
+      };
   String get dueNow => _('Due now', 'এখনই');
   String snoozedUntil(String when) => _('Snoozed until $when', '$when পর্যন্ত পিছানো');
   String get waitingForPlace => _('Waiting for you to get there', 'আপনার পৌঁছানোর অপেক্ষায়');
@@ -280,6 +288,11 @@ class S {
         'Reminders for a place show up here on a map.',
         'জায়গার রিমাইন্ডার এখানে ম্যাপে দেখা যাবে।',
       );
+  String get mapExpand => _('Open the full map', 'পুরো ম্যাপ খুলুন');
+  String get straightLineNote => _(
+        'Distances are in a straight line, not by road.',
+        'দূরত্ব সোজা পথে মাপা, রাস্তা ধরে নয়।',
+      );
   String get mapShowAll => _('Show all places', 'সব জায়গা দেখুন');
   String get mapSatellite => _('Satellite view', 'স্যাটেলাইট ভিউ');
   String get mapPlain => _('Map view', 'সাধারণ ম্যাপ');
@@ -342,6 +355,35 @@ class S {
         "Don't rely on Google location services. Uses a bit more battery.",
         'গুগল লোকেশন সার্ভিসের উপর নির্ভর করবে না। একটু বেশি ব্যাটারি লাগে।',
       );
+  String get backup => _('Backup', 'ব্যাকআপ');
+  String get exportFile => _('Export to a file', 'ফাইলে এক্সপোর্ট করুন');
+  String get exportFileHint => _(
+        'Saves all reminders and settings. The file is not encrypted and includes your places.',
+        'সব রিমাইন্ডার ও সেটিংস সংরক্ষণ করে। ফাইলটি এনক্রিপ্ট করা নয়, এতে আপনার জায়গাগুলোও থাকে।',
+      );
+  String get importFile => _('Import from a file', 'ফাইল থেকে ইমপোর্ট করুন');
+  String get importFileHint => _('Brings back reminders and settings you exported.', 'এক্সপোর্ট করা রিমাইন্ডার ও সেটিংস ফিরিয়ে আনে।');
+  String get importAction => _('Import', 'ইমপোর্ট');
+  String _reminderCount(int c) => _('${n(c)} reminder${c == 1 ? '' : 's'}', '${n(c)}টি রিমাইন্ডার');
+  String exported(int c) => _('Exported ${_reminderCount(c)} and your settings', '${_reminderCount(c)} ও সেটিংস এক্সপোর্ট হয়েছে');
+  String imported(int c) => _('Imported ${_reminderCount(c)} and your settings', '${_reminderCount(c)} ও সেটিংস ইমপোর্ট হয়েছে');
+  String get exportFailed => _('The file could not be saved.', 'ফাইলটি সংরক্ষণ করা যায়নি।');
+  String get importFailed => _('The file could not be opened.', 'ফাইলটি খোলা যায়নি।');
+  String get importNotABackup => _('This is not a file exported from this app.', 'এটি এই অ্যাপ থেকে এক্সপোর্ট করা ফাইল নয়।');
+  String get importTooNew => _(
+        'This file is from a newer version. Update the app first.',
+        'ফাইলটি নতুন ভার্সনের। আগে অ্যাপ আপডেট করুন।',
+      );
+  String importConfirmTitle(int c) => _('Import ${_reminderCount(c)}?', '${_reminderCount(c)} ইমপোর্ট করবেন?');
+  String get importConfirmBody => _(
+        'Your settings will change to the ones in the file. Other reminders on this phone stay.',
+        'আপনার সেটিংস ফাইলের মতো হয়ে যাবে। এই ফোনের অন্য রিমাইন্ডার থেকে যাবে।',
+      );
+  String importReplaces(int c) => _(
+        '${_reminderCount(c)} already on this phone will be replaced by the version in the file.',
+        'এই ফোনে থাকা ${_reminderCount(c)} ফাইলের সংস্করণ দিয়ে বদলে যাবে।',
+      );
+  String importSkips(int c) => _("${_reminderCount(c)} can't be read and will be skipped.", '${_reminderCount(c)} পড়া যায়নি, তাই বাদ যাবে।');
   String get about => _('About', 'সম্পর্কে');
   String get mapAttribution => _('Maps and place search by Google', 'ম্যাপ ও জায়গা খোঁজা: Google');
   String get widgetHint => _(

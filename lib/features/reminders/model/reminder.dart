@@ -8,7 +8,7 @@ export 'time_window.dart';
 enum ReminderKind { time, place }
 
 /// When a place reminder fires relative to its place.
-enum TriggerType { arrive, leave }
+enum TriggerType { arrive, leave, both }
 
 /// How a time reminder repeats.
 enum Recurrence { none, hourly, daily, weekly, monthly, yearly }
@@ -47,6 +47,8 @@ class Reminder {
     this.enabled = true,
     this.completedAt,
     this.lastTriggeredAt,
+    this.lastArrivedAt,
+    this.lastLeftAt,
   });
 
   final String id;
@@ -108,6 +110,29 @@ class Reminder {
   final DateTime? completedAt;
   final DateTime? lastTriggeredAt;
 
+  /// [TriggerType.both] only: when it last went off for each side.
+  final DateTime? lastArrivedAt;
+  final DateTime? lastLeftAt;
+
+  /// Which side set it off last.
+  TriggerType get firedOn {
+    if (trigger != TriggerType.both) return trigger;
+    final left = lastLeftAt, arrived = lastArrivedAt;
+    return left != null && (arrived == null || left.isAfter(arrived)) ? TriggerType.leave : TriggerType.arrive;
+  }
+
+  /// One time, both ways, and the arrival is behind you: leaving is next.
+  bool get onlyLeaveLeft =>
+      trigger == TriggerType.both && !repeat && lastArrivedAt != null && firedOn == TriggerType.arrive;
+
+  /// Can still go off. Usually not while waiting to be handled, but with
+  /// both sides, leaving must be noticed even if the arrival was never
+  /// marked done.
+  bool get canGoOff => firedAt == null || (trigger == TriggerType.both && (repeat || onlyLeaveLeft));
+
+  /// The side to show: what set it off, or what it is waiting for.
+  TriggerType get shownTrigger => firedAt != null ? firedOn : (onlyLeaveLeft ? TriggerType.leave : trigger);
+
   /// Days a daily reminder is limited to. Only for a plain "every day":
   /// combined with "every 7 days" the two could rule each other out.
   Set<int> get repeatDays => recurrence == Recurrence.daily && interval == 1 ? weekdays : const {};
@@ -167,6 +192,8 @@ class Reminder {
     DateTime? completedAt,
     bool clearCompleted = false,
     DateTime? lastTriggeredAt,
+    DateTime? lastArrivedAt,
+    DateTime? lastLeftAt,
     bool clearLastTriggered = false,
   }) {
     return Reminder(
@@ -197,6 +224,8 @@ class Reminder {
       enabled: enabled ?? this.enabled,
       completedAt: clearCompleted ? null : (completedAt ?? this.completedAt),
       lastTriggeredAt: clearLastTriggered ? null : (lastTriggeredAt ?? this.lastTriggeredAt),
+      lastArrivedAt: clearLastTriggered ? null : (lastArrivedAt ?? this.lastArrivedAt),
+      lastLeftAt: clearLastTriggered ? null : (lastLeftAt ?? this.lastLeftAt),
     );
   }
 
@@ -231,6 +260,8 @@ class Reminder {
         'enabled': enabled,
         'completedAt': _date(completedAt),
         'lastTriggeredAt': _date(lastTriggeredAt),
+        'lastArrivedAt': _date(lastArrivedAt),
+        'lastLeftAt': _date(lastLeftAt),
       };
 
   /// Also reads reminders saved by version 1 (place-only, no "kind").
@@ -270,6 +301,8 @@ class Reminder {
       enabled: j['enabled'] as bool? ?? true,
       completedAt: _parse(j['completedAt']),
       lastTriggeredAt: _parse(j['lastTriggeredAt']),
+      lastArrivedAt: _parse(j['lastArrivedAt']),
+      lastLeftAt: _parse(j['lastLeftAt']),
     );
   }
 }

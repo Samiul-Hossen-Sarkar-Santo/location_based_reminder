@@ -55,7 +55,14 @@ class ReminderSheet extends StatelessWidget {
       if (r.isTime && r.recurrence != Recurrence.none) (Icons.repeat, text.repeatRule(r)),
       if (r.isTime && r.preReminders.isNotEmpty)
         (Icons.notifications_active_outlined, r.preReminders.map((m) => s.before(f.offset(m))).join(' · ')),
-      if (r.isPlace) (r.trigger == TriggerType.arrive ? Icons.login : Icons.logout, text.trigger(r)),
+      if (r.isPlace) (
+          switch (r.shownTrigger) {
+            TriggerType.arrive => Icons.login,
+            TriggerType.leave => Icons.logout,
+            TriggerType.both => Icons.swap_horiz,
+          },
+          text.trigger(r),
+        ),
       if (r.category != null && r.firedAt != null && r.matchedPlace.isNotEmpty) (Icons.place_outlined, r.matchedPlace),
       if (r.isPlace) (Icons.radio_button_checked, s.radius(r.radiusMeters.round())),
       if (r.isPlace && r.window != null) (Icons.schedule, text.window(r.window!)),
@@ -156,6 +163,15 @@ class ReminderSheet extends StatelessWidget {
               ),
             ],
           ],
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () {
+              close();
+              EditorScreen.open(context, copyOf: r);
+            },
+            icon: const Icon(Icons.copy_outlined),
+            label: Text(s.copy),
+          ),
           const SizedBox(height: 10),
           DeleteButton(
             onPressed: () {

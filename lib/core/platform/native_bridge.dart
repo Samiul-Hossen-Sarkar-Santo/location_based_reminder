@@ -175,5 +175,15 @@ class NativeBridge {
   /// Opens a Google Maps link in the Maps app (or a browser). False if
   /// nothing on the phone could open it.
   Future<bool> openMapsUrl(Uri url) async => await _invoke<bool>('openMapsUrl', '$url') ?? false;
+  /// Lets the user choose where to save [text]. False if they backed out,
+  /// null if it could not be saved.
+  Future<bool?> saveFile(String name, String text) => _invoke<bool>('saveFile', {'name': name, 'text': text});
+
+  /// Lets the user choose a file and reads it as text (null = unreadable).
+  Future<({bool cancelled, String? text})> openFile() async {
+    final m = await _invoke<Map>('openFile');
+    return (cancelled: m?['cancelled'] == true, text: m?['text'] as String?);
+  }
+
   Future<void> openAppSettings() => _invoke('openAppSettings');
 }

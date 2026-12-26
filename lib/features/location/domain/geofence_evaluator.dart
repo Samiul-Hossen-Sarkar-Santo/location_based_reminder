@@ -78,10 +78,11 @@ class GeofenceEvaluator {
 
   /// "At most once a day" and it already went off today, or its last day
   /// has passed.
-  static bool _quietToday(Reminder r, DateTime now) {
+  static bool _quietToday(Reminder r, DateTime now, {required bool arrive}) {
     if (!r.repeat) return false;
     if (r.isPastRepeatEnd(now)) return true;
-    final last = r.lastTriggeredAt;
+    // Arriving and leaving each get their own once a day.
+    final last = r.trigger != TriggerType.both ? r.lastTriggeredAt : (arrive ? r.lastArrivedAt : r.lastLeftAt);
     return r.oncePerDay && last != null && last.year == now.year && last.month == now.month && last.day == now.day;
   }
 
@@ -98,7 +99,7 @@ class GeofenceEvaluator {
   }) {
     final fired = <Reminder>[];
     for (final r in reminders) {
-      if (!r.isWatchable || !r.enabled || r.isCompleted || r.firedAt != null) continue;
+      if (!r.isWatchable || !r.enabled || r.isCompleted || !r.canGoOff) continue;
 
       final kind = r.category;
       if (kind != null && !nearby.containsKey(kind)) continue;
@@ -116,7 +117,10 @@ class GeofenceEvaluator {
         inside = d <= r.radiusMeters - buffer || d <= r.radiusMeters * 0.5;
       }
 
-      final arrive = r.trigger == TriggerType.arrive;
+      final both = r.trigger == TriggerType.both;
+      // With both, being inside can only mean you arrived, and outside that
+      // you left. Once a one-time arrival has gone off, only leaving counts.
+      final arrive = both ? inside && !r.onlyLeaveLeft : r.trigger == TriggerType.arrive;
       // First fix: only "arrive" can fire (you may already be there); "leave"
       // needs to see you inside first.
       final transition = prev == null
@@ -128,11 +132,13 @@ class GeofenceEvaluator {
 
       var pending = (prev?.pending ?? false) && stillApplies;
       final open = r.window?.contains(now) ?? true;
-      if (_quietToday(r, now)) {
+      if (_quietToday(r, now, arrive: arrive)) {
         pending = false;
       } else if ((transition || pending) && open) {
         // Name the place you reached; when leaving, the closest is a guess.
-        fired.add(kind == null ? r : r.copyWith(matchedPlace: arrive ? place : ''));
+        var hit = kind == null ? r : r.copyWith(matchedPlace: arrive ? place : '');
+        if (both) hit = arrive ? hit.copyWith(lastArrivedAt: now) : hit.copyWith(lastLeftAt: now);
+        fired.add(hit);
         pending = false;
       } else if (transition && !open) {
         pending = true;

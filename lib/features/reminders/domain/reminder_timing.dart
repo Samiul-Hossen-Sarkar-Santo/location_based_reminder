@@ -173,7 +173,8 @@ extension ReminderTiming on Reminder {
   /// Applies "Done" for [occurrence] (or the currently due one).
   Reminder markDone(DateTime now, {DateTime? occurrence}) {
     if (isPlace) {
-      return repeat
+      // Both ways: handling the arrival leaves the leaving still to come.
+      return repeat || (firedAt != null && onlyLeaveLeft)
           ? copyWith(clearFiredAt: true, clearSnooze: true)
           : copyWith(clearFiredAt: true, clearSnooze: true, completedAt: now);
     }

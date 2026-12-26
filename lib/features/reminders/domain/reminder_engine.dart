@@ -107,6 +107,11 @@ class ReminderEngine extends ChangeNotifier {
       if (r == null) continue;
       switch (e.action) {
         case 'done':
+          // Done was for the arrival, but leaving has gone off since.
+          if (r.isPlace && r.firedAt != null && e.occurrence != null &&
+              r.firedAt!.millisecondsSinceEpoch > e.occurrence!.millisecondsSinceEpoch) {
+            continue;
+          }
           changed[r.id] = r.markDone(t, occurrence: r.isTime ? e.occurrence : null);
         case 'snooze':
           if (e.extra != null) changed[r.id] = r.copyWith(snoozedUntil: e.extra);
@@ -123,7 +128,7 @@ class ReminderEngine extends ChangeNotifier {
     var body = AlarmPlan(format).dueBody(r);
     if (r.isPlace) {
       final place = r.category != null && r.matchedPlace.isNotEmpty ? r.matchedPlace : _placeName(r);
-      final what = r.trigger == TriggerType.arrive ? s.arrivedAt(place) : s.leftPlace(place);
+      final what = r.firedOn == TriggerType.arrive ? s.arrivedAt(place) : s.leftPlace(place);
       body = '$what\n$body';
     }
     return bridge.showDue(
@@ -150,7 +155,7 @@ class ReminderEngine extends ChangeNotifier {
         .where((r) => !r.isDue(t) && r.nextFire(t) != null)
         .toList()
       ..sort((a, b) => a.nextFire(t)!.compareTo(b.nextFire(t)!));
-    final places = reminders.where((r) => store.watchedPlaces.contains(r));
+    final places = reminders.where((r) => !r.isDue(t) && store.watchedPlaces.contains(r));
     // Short key fact shown on the right of a widget row and set huge on the
     // "Now" widget: a time today, else the weekday.
     String when(DateTime d) => d.year == t.year && d.month == t.month && d.day == t.day ? f.time(d) : f.weekdayInitials()[d.weekday - 1];
@@ -180,7 +185,7 @@ class ReminderEngine extends ChangeNotifier {
           'rid': r.id,
           'tone': 'place',
           'title': r.title,
-          'sub': '${r.trigger == TriggerType.arrive ? s.arriveAt : s.leave}: ${_placeName(r)}',
+          'sub': '${s.triggerName(r.shownTrigger)}: ${_placeName(r)}',
           'fact': '',
           'caption': _placeName(r),
         },
@@ -232,6 +237,8 @@ class ReminderEngine extends ChangeNotifier {
   /// Brings a finished reminder back. Time reminders resume from now.
   Future<void> restore(Reminder r) {
     var restored = r.copyWith(clearCompleted: true, clearFiredAt: true, clearSnooze: true, enabled: true);
+    // Both ways: start over with the arrival.
+    if (r.trigger == TriggerType.both) restored = restored.copyWith(clearLastTriggered: true);
     if (r.isTime && r.recurrence == Recurrence.none) {
       restored = restored.copyWith(clearDoneUntil: true);
     }
@@ -251,7 +258,13 @@ class ReminderEngine extends ChangeNotifier {
   Future<void> placesTriggered(List<Reminder> fired) async {
     final t = now;
     await store.upsertAll([
-      for (final r in fired) (store.byId(r.id) ?? r).copyWith(firedAt: t, lastTriggeredAt: t, matchedPlace: r.matchedPlace),
+      for (final r in fired) (store.byId(r.id) ?? r).copyWith(
+          firedAt: t,
+          lastTriggeredAt: t,
+          matchedPlace: r.matchedPlace,
+          lastArrivedAt: r.lastArrivedAt,
+          lastLeftAt: r.lastLeftAt,
+        ),
     ]);
     await sync();
   }

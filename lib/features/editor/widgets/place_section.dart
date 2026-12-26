@@ -67,6 +67,13 @@ class PlaceSection extends StatelessWidget {
   final VoidCallback onUseMyLocation;
   final VoidCallback onMapReady;
 
+  /// Tapping a side adds or removes it; one always stays chosen.
+  TriggerType _toggled(TriggerType side) {
+    if (trigger == side) return side;
+    if (trigger != TriggerType.both) return TriggerType.both;
+    return side == TriggerType.arrive ? TriggerType.leave : TriggerType.arrive;
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
@@ -168,18 +175,22 @@ class PlaceSection extends StatelessWidget {
           children: [
             Row(
               children: [
-                for (final t in TriggerType.values) ...[
-                  if (t != TriggerType.values.first) const SizedBox(width: 6),
+                for (final t in const [TriggerType.arrive, TriggerType.leave]) ...[
+                  if (t != TriggerType.arrive) const SizedBox(width: 6),
                   Expanded(
                     child: _TriggerOption(
                       label: t == TriggerType.arrive ? s.whenArrive : s.whenLeave,
-                      selected: trigger == t,
+                      selected: trigger == t || trigger == TriggerType.both,
                       tone: tone,
-                      onTap: () => onTriggerChanged(t),
+                      onTap: () => onTriggerChanged(_toggled(t)),
                     ),
                   ),
                 ],
               ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+              child: Text(s.arriveLeaveHint, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
             ),
             const SizedBox(height: 4),
             SwitchListTile(
@@ -210,7 +221,7 @@ class PlaceSection extends StatelessWidget {
 }
 
 /// One half of the "When I arrive / When I leave" pair: a pill that fills
-/// with the place colour when chosen.
+/// with the place colour when chosen. Either or both can be on.
 class _TriggerOption extends StatelessWidget {
   const _TriggerOption({required this.label, required this.selected, required this.tone, required this.onTap});
 

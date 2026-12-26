@@ -8,6 +8,7 @@ import '../../../core/settings/settings_store.dart';
 import '../../../core/widgets/app_mark.dart';
 import '../../../core/widgets/pill_segmented.dart';
 import '../../../core/widgets/section_card.dart';
+import '../../backup/backup_card.dart';
 import '../../editor/widgets/heads_up_editor.dart';
 import '../../support/support_sheet.dart';
 import 'reliability_card.dart';
@@ -80,6 +81,8 @@ class SettingsScreen extends StatelessWidget {
                   )
                 : const SizedBox.shrink(),
           ),
+          const SizedBox(height: 12),
+          const BackupCard(),
           const SizedBox(height: 12),
           const ReliabilityCard(),
           const SizedBox(height: 12),
