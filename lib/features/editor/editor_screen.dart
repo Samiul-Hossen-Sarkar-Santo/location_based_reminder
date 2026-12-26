@@ -55,6 +55,7 @@ class _EditorScreenState extends State<EditorScreen> {
   late List<int> _headsUps;
   // place
   LatLng? _point;
+  PlaceCategory? _category; // any of a kind, instead of _point
   late double _radius;
   late TriggerType _trigger;
   late bool _repeat;
@@ -86,6 +87,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
     if (e?.hasPlace == true) _point = LatLng(e!.latitude!, e.longitude!);
     if (shared?.hasCoordinates == true) _point = LatLng(shared!.latitude!, shared.longitude!);
+    if (shared == null) _category = e?.category;
     _radius = e?.radiusMeters ?? 150;
     _trigger = e?.trigger ?? TriggerType.arrive;
     _repeat = e?.repeat ?? false;
@@ -146,7 +148,7 @@ class _EditorScreenState extends State<EditorScreen> {
   Future<void> _save() async {
     final s = S.of(context);
     if (!_formKey.currentState!.validate()) return;
-    if (_kind == ReminderKind.place && _point == null) {
+    if (_kind == ReminderKind.place && _category == null && _point == null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.pickPlaceFirst)));
       return;
     }
@@ -157,8 +159,8 @@ class _EditorScreenState extends State<EditorScreen> {
     final scheduleChanged = base.kind != _kind ||
         base.dueAt != _dueAt ||
         base.recurrence != _recurrence ||
-        base.latitude != _point?.latitude ||
-        base.longitude != _point?.longitude ||
+        base.category != _category ||
+        (_category == null && (base.latitude != _point?.latitude || base.longitude != _point?.longitude)) ||
         base.trigger != _trigger;
 
     var r = base.copyWith(
@@ -172,9 +174,12 @@ class _EditorScreenState extends State<EditorScreen> {
       r = r.copyWith(dueAt: _dueAt, recurrence: _recurrence, preReminders: [..._headsUps]);
     } else {
       r = r.copyWith(
-        latitude: _point!.latitude,
-        longitude: _point!.longitude,
-        placeName: _placeName.text.trim(),
+        latitude: _point?.latitude,
+        longitude: _point?.longitude,
+        clearLocation: _category != null,
+        category: _category,
+        clearCategory: _category == null,
+        placeName: _category == null ? _placeName.text.trim() : '',
         radiusMeters: _radius,
         trigger: _trigger,
         repeat: _repeat,
@@ -212,7 +217,7 @@ class _EditorScreenState extends State<EditorScreen> {
           placeLabel: s.place,
           onChanged: (k) {
             setState(() => _kind = k);
-            if (_kind == ReminderKind.place && _point == null) _useMyLocation(quiet: true);
+            if (_kind == ReminderKind.place && _category == null && _point == null) _useMyLocation(quiet: true);
           },
         ),
         actions: [
@@ -290,6 +295,12 @@ class _EditorScreenState extends State<EditorScreen> {
               PlaceSection(
                 mapController: _mapController,
                 point: _point,
+                category: _category,
+                onCategoryChanged: (c) {
+                  setState(() => _category = c);
+                  if (c != null) _mapReady = false; // the map is gone until switched back
+                  if (c == null && _point == null) _useMyLocation(quiet: true);
+                },
                 placeName: _placeName,
                 radius: _radius,
                 trigger: _trigger,

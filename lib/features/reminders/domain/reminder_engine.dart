@@ -117,7 +117,7 @@ class ReminderEngine extends ChangeNotifier {
     final occurrence = r.isPlace ? r.firedAt! : (r.dueOccurrence(t) ?? t);
     var body = AlarmPlan(format).dueBody(r);
     if (r.isPlace) {
-      final place = r.placeName.isNotEmpty ? r.placeName : s.yourPlace;
+      final place = r.category != null && r.matchedPlace.isNotEmpty ? r.matchedPlace : _placeName(r);
       final what = r.trigger == TriggerType.arrive ? s.arrivedAt(place) : s.leftPlace(place);
       body = '$what\n$body';
     }
@@ -129,6 +129,12 @@ class ReminderEngine extends ChangeNotifier {
       occurrence: occurrence,
       allowSnooze: r.isTime,
     );
+  }
+
+  String _placeName(Reminder r) {
+    final s = settings.strings;
+    if (r.category != null) return s.anyOf(r.category!);
+    return r.placeName.isNotEmpty ? r.placeName : s.yourPlace;
   }
 
   Map<String, Object> _widgetData(List<Reminder> reminders, DateTime t) {
@@ -143,7 +149,6 @@ class ReminderEngine extends ChangeNotifier {
     // Short key fact shown on the right of a widget row and set huge on the
     // "Now" widget: a time today, else the weekday.
     String when(DateTime d) => d.year == t.year && d.month == t.month && d.day == t.day ? f.time(d) : f.weekdayInitials()[d.weekday - 1];
-    String place(Reminder r) => r.placeName.isNotEmpty ? r.placeName : s.yourPlace;
     final items = <Map<String, String>>[
       for (final (i, r) in due.indexed)
         {
@@ -154,7 +159,7 @@ class ReminderEngine extends ChangeNotifier {
           'title': r.title,
           'sub': s.dueNow,
           'fact': r.isTime ? f.time(r.dueOccurrence(t) ?? r.dueAt!) : '',
-          'caption': r.isTime ? s.dueNow : place(r),
+          'caption': r.isTime ? s.dueNow : _placeName(r),
         },
       for (final r in upcoming)
         {
@@ -170,9 +175,9 @@ class ReminderEngine extends ChangeNotifier {
           'rid': r.id,
           'tone': 'place',
           'title': r.title,
-          'sub': '${r.trigger == TriggerType.arrive ? s.arriveAt : s.leave}: ${place(r)}',
+          'sub': '${r.trigger == TriggerType.arrive ? s.arriveAt : s.leave}: ${_placeName(r)}',
           'fact': '',
-          'caption': place(r),
+          'caption': _placeName(r),
         },
     ];
     return {
@@ -239,7 +244,7 @@ class ReminderEngine extends ChangeNotifier {
   Future<void> placesTriggered(List<Reminder> fired) async {
     final t = now;
     await store.upsertAll([
-      for (final r in fired) (store.byId(r.id) ?? r).copyWith(firedAt: t, lastTriggeredAt: t),
+      for (final r in fired) (store.byId(r.id) ?? r).copyWith(firedAt: t, lastTriggeredAt: t, matchedPlace: r.matchedPlace),
     ]);
     await sync();
   }

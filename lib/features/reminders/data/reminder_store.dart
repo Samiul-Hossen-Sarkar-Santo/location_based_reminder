@@ -30,7 +30,7 @@ class ReminderStore extends ChangeNotifier {
 
   /// Place reminders that should currently be watched.
   List<Reminder> get watchedPlaces => _items
-      .where((r) => r.isPlace && r.hasPlace && r.enabled && !r.isCompleted && r.firedAt == null)
+      .where((r) => r.isWatchable && r.enabled && !r.isCompleted && r.firedAt == null)
       .toList();
 
   bool get hasWatchedPlaces => watchedPlaces.isNotEmpty;

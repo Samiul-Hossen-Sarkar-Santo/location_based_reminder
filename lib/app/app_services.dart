@@ -6,6 +6,7 @@ import '../core/l10n/strings.dart';
 import '../core/platform/native_bridge.dart';
 import '../core/settings/settings_store.dart';
 import '../features/location/data/location_monitor.dart';
+import '../features/location/data/nearby_places.dart';
 import '../features/location/data/place_search.dart';
 import '../features/location/data/shared_place_resolver.dart';
 import '../features/reminders/data/reminder_store.dart';
@@ -44,13 +45,14 @@ class AppServices {
     final store = ReminderStore(prefs);
     final nativeBridge = bridge ?? NativeBridge();
     final engine = ReminderEngine(store: store, settings: settings, bridge: nativeBridge);
+    final search = PlaceSearch();
     final monitor = LocationMonitor(
       store: store,
       settings: settings,
       prefs: prefs,
+      nearby: NearbyPlaces(search: search, prefs: prefs),
       onTriggered: engine.placesTriggered,
     );
-    final search = PlaceSearch();
     return AppServices._(
       prefs: prefs,
       settings: settings,

@@ -1,5 +1,7 @@
+import '../../location/domain/place_category.dart';
 import 'time_window.dart';
 
+export '../../location/domain/place_category.dart';
 export 'time_window.dart';
 
 /// What makes a reminder go off.
@@ -31,6 +33,8 @@ class Reminder {
     this.longitude,
     this.radiusMeters = 150,
     this.placeName = '',
+    this.category,
+    this.matchedPlace = '',
     this.trigger = TriggerType.arrive,
     this.repeat = false,
     this.window,
@@ -62,6 +66,13 @@ class Reminder {
   final double? longitude;
   final double radiusMeters;
   final String placeName;
+
+  /// Any place of this kind, instead of one fixed place. Such a reminder has
+  /// no coordinates of its own.
+  final PlaceCategory? category;
+
+  /// With [category]: the place that last set it off.
+  final String matchedPlace;
   final TriggerType trigger;
 
   /// Place reminders: keep watching after it has been marked done.
@@ -80,6 +91,8 @@ class Reminder {
   bool get isTime => kind == ReminderKind.time;
   bool get isPlace => kind == ReminderKind.place;
   bool get isCompleted => completedAt != null;
+  /// Has something to watch for: a fixed place or a kind of place.
+  bool get isWatchable => isPlace && (hasPlace || category != null);
   bool get hasPlace => latitude != null && longitude != null;
 
   /// Stable positive id for notifications (leaves room for +1..+4).
@@ -100,6 +113,10 @@ class Reminder {
     bool clearSnooze = false,
     double? latitude,
     double? longitude,
+    bool clearLocation = false,
+    PlaceCategory? category,
+    bool clearCategory = false,
+    String? matchedPlace,
     double? radiusMeters,
     String? placeName,
     TriggerType? trigger,
@@ -124,8 +141,10 @@ class Reminder {
       preReminders: preReminders ?? this.preReminders,
       doneUntil: clearDoneUntil ? null : (doneUntil ?? this.doneUntil),
       snoozedUntil: clearSnooze ? null : (snoozedUntil ?? this.snoozedUntil),
-      latitude: latitude ?? this.latitude,
-      longitude: longitude ?? this.longitude,
+      latitude: clearLocation ? null : (latitude ?? this.latitude),
+      longitude: clearLocation ? null : (longitude ?? this.longitude),
+      category: clearCategory ? null : (category ?? this.category),
+      matchedPlace: matchedPlace ?? this.matchedPlace,
       radiusMeters: radiusMeters ?? this.radiusMeters,
       placeName: placeName ?? this.placeName,
       trigger: trigger ?? this.trigger,
@@ -156,6 +175,8 @@ class Reminder {
         'longitude': longitude,
         'radiusMeters': radiusMeters,
         'placeName': placeName,
+        'category': category?.name,
+        'matchedPlace': matchedPlace,
         'trigger': trigger.name,
         'repeat': repeat,
         'window': window?.toJson(),
@@ -186,6 +207,8 @@ class Reminder {
       longitude: (j['longitude'] as num?)?.toDouble(),
       radiusMeters: (j['radiusMeters'] as num?)?.toDouble() ?? 150,
       placeName: j['placeName'] as String? ?? '',
+      category: PlaceCategory.values.asNameMap()[j['category']],
+      matchedPlace: j['matchedPlace'] as String? ?? '',
       trigger: byName(TriggerType.values, j['trigger'], TriggerType.arrive),
       repeat: j['repeat'] as bool? ?? false,
       window: j['window'] is Map

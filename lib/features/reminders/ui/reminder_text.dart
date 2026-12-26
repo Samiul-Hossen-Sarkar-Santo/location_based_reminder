@@ -19,7 +19,9 @@ class ReminderText {
         Recurrence.yearly => s.repeatYearly,
       };
 
-  String placeLabel(Reminder r) => r.placeName.isNotEmpty
+  String placeLabel(Reminder r) => r.category != null
+      ? s.anyOf(r.category!)
+      : r.placeName.isNotEmpty
       ? r.placeName
       : r.hasPlace
           ? '${r.latitude!.toStringAsFixed(4)}, ${r.longitude!.toStringAsFixed(4)}'

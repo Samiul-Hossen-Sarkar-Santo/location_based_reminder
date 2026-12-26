@@ -56,6 +56,7 @@ class ReminderSheet extends StatelessWidget {
       if (r.isTime && r.preReminders.isNotEmpty)
         (Icons.notifications_active_outlined, r.preReminders.map((m) => s.before(f.offset(m))).join(' · ')),
       if (r.isPlace) (r.trigger == TriggerType.arrive ? Icons.login : Icons.logout, text.trigger(r)),
+      if (r.category != null && r.firedAt != null && r.matchedPlace.isNotEmpty) (Icons.place_outlined, r.matchedPlace),
       if (r.isPlace) (Icons.radio_button_checked, s.radius(r.radiusMeters.round())),
       if (r.isPlace && r.window != null) (Icons.schedule, text.window(r.window!)),
       if (r.isPlace && r.repeat) (Icons.repeat, s.keepAfterDoneHint),

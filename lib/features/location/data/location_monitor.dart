@@ -9,6 +9,7 @@ import '../../../core/settings/settings_store.dart';
 import '../../reminders/data/reminder_store.dart';
 import '../../reminders/model/reminder.dart';
 import '../domain/geofence_evaluator.dart';
+import 'nearby_places.dart';
 
 enum MonitorStatus {
   idle,
@@ -30,6 +31,7 @@ class LocationMonitor extends ChangeNotifier {
     required this.store,
     required this.settings,
     required this.prefs,
+    required this.nearby,
     required this.onTriggered,
   }) {
     _evaluator = GeofenceEvaluator(saved: _loadState());
@@ -43,6 +45,7 @@ class LocationMonitor extends ChangeNotifier {
   final ReminderStore store;
   final SettingsStore settings;
   final SharedPreferences prefs;
+  final NearbyPlaces nearby;
   final Future<void> Function(List<Reminder> fired) onTriggered;
 
   late final GeofenceEvaluator _evaluator;
@@ -80,7 +83,7 @@ class LocationMonitor extends ChangeNotifier {
   Map<String, String> _currentFingerprints() => {
         for (final r in store.all)
           if (r.isPlace)
-            r.id: '${r.latitude},${r.longitude},${r.radiusMeters},${r.trigger.name}',
+            r.id: '${r.latitude},${r.longitude},${r.radiusMeters},${r.trigger.name},${r.category?.name}',
       };
 
   void _onRemindersChanged() {
@@ -225,13 +228,42 @@ class LocationMonitor extends ChangeNotifier {
     if (p != null) _evaluate(p);
   }
 
+  /// How far [r]'s place is, or the closest known one of its kind. Null
+  /// while either end is unknown.
+  double? distanceTo(Reminder r) {
+    final p = lastPosition;
+    if (p == null || !r.isWatchable) return null;
+    final kind = r.category;
+    return kind == null
+        ? GeofenceEvaluator.distanceMeters(r, p.latitude, p.longitude)
+        : GeofenceEvaluator.nearest(nearby.known[kind], p.latitude, p.longitude)?.$2;
+  }
+
+  /// Looks up places for "any pharmacy"-style reminders when needed, then
+  /// checks the reminders again with what was found.
+  Future<void> _refreshNearby(Position p) async {
+    final kinds = {for (final r in store.watchedPlaces) ?r.category};
+    if (kinds.isEmpty) return;
+    final learned = await nearby.refresh(kinds, p.latitude, p.longitude, language: settings.language.code);
+    if (!learned || !isRunning) return;
+    notifyListeners();
+    final latest = lastPosition;
+    if (latest != null) _check(latest);
+  }
+
   void _evaluate(Position p) {
+    _check(p);
+    _refreshNearby(p);
+  }
+
+  void _check(Position p) {
     final fired = _evaluator.evaluate(
       store.watchedPlaces,
       p.latitude,
       p.longitude,
       now: DateTime.now(),
       accuracyMeters: p.accuracy,
+      nearby: nearby.known,
     );
     _saveState();
     if (fired.isNotEmpty) onTriggered(fired);

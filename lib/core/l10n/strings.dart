@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../app/app_scope.dart';
+import '../../features/location/domain/place_category.dart';
 
 /// Supported app languages.
 enum AppLanguage {
@@ -152,6 +153,30 @@ class S {
   String get to => _('To', 'শেষ');
   String get everyDay => _('Every day', 'প্রতিদিন');
   String get weekdaysOnly => _('Weekdays', 'কর্মদিবস');
+
+  // ---- any place of a kind -------------------------------------------------
+  String get onePlace => _('One place', 'একটি জায়গা');
+  String get anyPlace => _('Any of a kind', 'যেকোনো একটি');
+  String get anyPlaceHint => _(
+        'Needs internet now and then. While this is on, your location is sent to Google to find places near you.',
+        'মাঝে মাঝে ইন্টারনেট লাগবে। এটি চালু থাকলে, কাছের জায়গা খুঁজতে আপনার অবস্থান Google-এ পাঠানো হয়।',
+      );
+  String categoryName(PlaceCategory c) => switch (c) {
+        PlaceCategory.grocery => _('Grocery', 'মুদি দোকান'),
+        PlaceCategory.pharmacy => _('Pharmacy', 'ফার্মেসি'),
+        PlaceCategory.school => _('School', 'স্কুল'),
+        PlaceCategory.busStop => _('Bus stop', 'বাস স্টপ'),
+        PlaceCategory.atm => _('ATM', 'এটিএম'),
+        PlaceCategory.bank => _('Bank', 'ব্যাংক'),
+        PlaceCategory.hospital => _('Hospital', 'হাসপাতাল'),
+        PlaceCategory.fuel => _('Petrol pump', 'পেট্রোল পাম্প'),
+        PlaceCategory.restaurant => _('Restaurant', 'রেস্টুরেন্ট'),
+        PlaceCategory.cafe => _('Café', 'ক্যাফে'),
+        PlaceCategory.mosque => _('Mosque', 'মসজিদ'),
+        PlaceCategory.postOffice => _('Post office', 'ডাকঘর'),
+        PlaceCategory.park => _('Park', 'পার্ক'),
+      };
+  String anyOf(PlaceCategory c) => _('any ${c == PlaceCategory.atm ? 'ATM' : categoryName(c).toLowerCase()}', 'যেকোনো ${categoryName(c)}');
 
   // ---- details / cards ----------------------------------------------------
   String get arriveAt => _('Arrive at', 'পৌঁছালে');
