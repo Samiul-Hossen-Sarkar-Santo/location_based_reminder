@@ -172,5 +172,8 @@ class NativeBridge {
   Future<void> openExactAlarmSettings() => _invoke('openExactAlarmSettings');
   Future<void> requestIgnoreBattery() => _invoke('requestIgnoreBattery');
   Future<void> openAutostart() => _invoke('openAutostart');
+  /// Opens a Google Maps link in the Maps app (or a browser). False if
+  /// nothing on the phone could open it.
+  Future<bool> openMapsUrl(Uri url) async => await _invoke<bool>('openMapsUrl', '$url') ?? false;
   Future<void> openAppSettings() => _invoke('openAppSettings');
 }

@@ -41,7 +41,7 @@ class MapPicker extends StatelessWidget {
   final double height;
 
   // The design's geofence green, on the map in both themes.
-  static const _ring = Color(0xFF2E8B57);
+  static const ringColor = Color(0xFF2E8B57);
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +60,7 @@ class MapPicker extends StatelessWidget {
             onReady?.call();
           },
           onTap: (ll) => onTap(LatLng(ll.latitude, ll.longitude)),
-          style: dark ? _darkStyle : null,
+          style: dark ? darkStyle : null,
           // The map sits in a scrolling form: let it take drags and pinches.
           gestureRecognizers: {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)},
           rotateGesturesEnabled: false,
@@ -75,8 +75,8 @@ class MapPicker extends StatelessWidget {
                 circleId: const gm.CircleId('radius'),
                 center: at,
                 radius: radiusMeters,
-                fillColor: _ring.withValues(alpha: 0.16),
-                strokeColor: _ring,
+                fillColor: ringColor.withValues(alpha: 0.16),
+                strokeColor: ringColor,
                 strokeWidth: 2,
               ),
           },
@@ -95,7 +95,7 @@ class MapPicker extends StatelessWidget {
 
   /// Google's standard "Night" look, so the map is not a white block in
   /// dark mode.
-  static const _darkStyle = '''
+  static const darkStyle = '''
 [
   {"elementType":"geometry","stylers":[{"color":"#242f3e"}]},
   {"elementType":"labels.text.stroke","stylers":[{"color":"#242f3e"}]},

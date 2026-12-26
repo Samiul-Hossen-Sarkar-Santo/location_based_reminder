@@ -2,6 +2,7 @@ package com.santo.locationreminder
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -165,6 +166,7 @@ class MainActivity : FlutterActivity() {
                     requestIgnoreBattery()
                     result.success(null)
                 }
+                "openMapsUrl" -> result.success(openMapsUrl(call.arguments as String))
                 "openAutostart" -> result.success(openAutostart())
                 "openAppSettings" -> {
                     openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
@@ -266,6 +268,17 @@ class MainActivity : FlutterActivity() {
         }
         openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         return false
+    }
+
+    /** Opens a Google Maps link in the Maps app, or the browser without it. */
+    private fun openMapsUrl(url: String): Boolean {
+        if (!url.startsWith("https://www.google.com/maps/")) return false
+        return try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
+        }
     }
 
     private fun openSettings(intent: Intent) {

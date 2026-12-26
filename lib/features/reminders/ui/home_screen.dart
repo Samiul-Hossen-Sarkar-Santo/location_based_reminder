@@ -6,6 +6,7 @@ import '../../../core/l10n/strings.dart';
 import '../../../core/widgets/app_mark.dart';
 import '../../location/domain/geofence_evaluator.dart';
 import '../../location/ui/location_status_banner.dart';
+import '../../map/ui/reminders_map_screen.dart';
 import '../../settings/ui/settings_screen.dart';
 import '../domain/reminder_timing.dart';
 import '../model/reminder.dart';
@@ -49,6 +50,17 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
+          IconButton.filled(
+            tooltip: s.mapOpen,
+            style: IconButton.styleFrom(
+              backgroundColor: scheme.surfaceContainerHigh,
+              foregroundColor: scheme.onSurface,
+              fixedSize: const Size(48, 48),
+            ),
+            icon: const Icon(Icons.map_outlined),
+            onPressed: () => RemindersMapScreen.open(context),
+          ),
+          const SizedBox(width: 8),
           IconButton.filled(
             tooltip: s.settings,
             style: IconButton.styleFrom(

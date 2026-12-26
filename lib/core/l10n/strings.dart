@@ -225,6 +225,33 @@ class S {
         'জায়গাটি বোঝা যায়নি। ম্যাপে বেছে নিন।',
       );
 
+  // ---- map of reminders ---------------------------------------------------
+  String get mapTitle => _('Map', 'ম্যাপ');
+  String get mapOpen => _('Show places on a map', 'ম্যাপে জায়গাগুলো দেখুন');
+  String get mapEmpty => _(
+        'Reminders for a place show up here on a map.',
+        'জায়গার রিমাইন্ডার এখানে ম্যাপে দেখা যাবে।',
+      );
+  String get mapShowAll => _('Show all places', 'সব জায়গা দেখুন');
+  String get mapSatellite => _('Satellite view', 'স্যাটেলাইট ভিউ');
+  String get mapPlain => _('Map view', 'সাধারণ ম্যাপ');
+  String get mapZoomIn => _('Zoom in', 'বড় করুন');
+  String get mapZoomOut => _('Zoom out', 'ছোট করুন');
+  String get mapDetails => _('Details', 'বিস্তারিত');
+  String get myLocationUnavailable => _('Could not get your location.', 'আপনার অবস্থান পাওয়া যায়নি।');
+  String get directions => _('Directions', 'পথনির্দেশ');
+  String directionsToPlace(String title) => _('Directions to $title', '$title: পথনির্দেশ');
+  String get directionsFrom => _('From', 'কোথা থেকে');
+  String get directionsTo => _('To', 'কোথায়');
+  String get swapDirections => _('Swap start and end', 'শুরু ও শেষ অদলবদল');
+  String get travelDrive => _('Drive', 'গাড়ি');
+  String get travelWalk => _('Walk', 'হেঁটে');
+  String get travelTransit => _('Transit', 'বাস/ট্রেন');
+  String get travelCycle => _('Cycle', 'সাইকেল');
+  String straightLine(String distance) => _('$distance apart in a straight line', 'সোজা পথে দূরত্ব $distance');
+  String get openInMaps => _('Open in Google Maps', 'Google Maps-এ খুলুন');
+  String get couldNotOpenMaps => _('Could not open Google Maps.', 'Google Maps খোলা যায়নি।');
+
   // ---- settings -----------------------------------------------------------
   String get settings => _('Settings', 'সেটিংস');
   String get appearance => _('Appearance', 'চেহারা');
