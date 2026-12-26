@@ -121,6 +121,10 @@ class S {
         'Search needs internet. You can still tap the map.',
         'খুঁজতে ইন্টারনেট লাগবে। ম্যাপে ট্যাপ করেও জায়গা বেছে নিতে পারেন।',
       );
+  String get searchUnavailable => _(
+        "Search isn't working right now. You can still tap the map.",
+        'খোঁজা এখন কাজ করছে না। ম্যাপে ট্যাপ করেও জায়গা বেছে নিতে পারেন।',
+      );
   String get noResults => _('No places found', 'কোনো জায়গা পাওয়া যায়নি');
   String get tapMapHint => _('Tap the map to move the pin.', 'পিন সরাতে ম্যাপে ট্যাপ করুন।');
   String get useMyLocation => _('My location', 'আমার অবস্থান');
