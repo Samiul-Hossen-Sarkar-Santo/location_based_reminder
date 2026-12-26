@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/app_scope.dart';
 import '../../../../app/theme.dart';
 import '../../../../core/l10n/strings.dart';
-import '../../../location/domain/geofence_evaluator.dart';
+import '../../../location/ui/category_icon.dart';
 import '../../domain/reminder_timing.dart';
 import '../../model/reminder.dart';
 import '../reminder_text.dart';
@@ -47,9 +47,9 @@ class ReminderCard extends StatelessWidget {
     final muted = !r.enabled || r.isCompleted;
 
     var trailing = text.trailing(r, now);
-    final pos = app.monitor.lastPosition;
-    if (r.isPlace && r.hasPlace && pos != null && !due && !muted) {
-      trailing = app.format.compactDistance(GeofenceEvaluator.distanceMeters(r, pos.latitude, pos.longitude));
+    final away = app.monitor.distanceTo(r);
+    if (away != null && !due && !muted) {
+      trailing = app.format.compactDistance(away);
     }
     final facts = text.facts(r);
     final tones = TonalColors.of(context);
@@ -284,7 +284,9 @@ class _KindIcon extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final icon = reminder.isTime
         ? (reminder.recurrence == Recurrence.none ? Icons.schedule : Icons.event_repeat)
-        : (reminder.trigger == TriggerType.arrive ? Icons.where_to_vote_outlined : Icons.directions_walk);
+        : reminder.category != null
+            ? categoryIcon(reminder.category!)
+            : (reminder.trigger == TriggerType.arrive ? Icons.where_to_vote_outlined : Icons.directions_walk);
     return Container(
       width: 40,
       height: 40,

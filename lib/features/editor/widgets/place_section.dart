@@ -4,11 +4,13 @@ import 'package:latlong2/latlong.dart';
 import '../../../app/app_scope.dart';
 import '../../../app/theme.dart';
 import '../../../core/l10n/strings.dart';
+import '../../../core/widgets/pill_segmented.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../location/ui/map_picker.dart';
 import '../../location/ui/place_search_field.dart';
 import '../../reminders/model/reminder.dart';
 import 'repeat_conditions.dart';
+import 'category_picker.dart';
 import 'time_window_editor.dart';
 
 /// Where and when for a place reminder: search, map, radius, arrive/leave,
@@ -18,6 +20,8 @@ class PlaceSection extends StatelessWidget {
     super.key,
     required this.mapController,
     required this.point,
+    required this.category,
+    required this.onCategoryChanged,
     required this.placeName,
     required this.radius,
     required this.trigger,
@@ -40,6 +44,10 @@ class PlaceSection extends StatelessWidget {
 
   final MapPickerController mapController;
   final LatLng? point;
+
+  /// Null = one fixed place, picked on the map.
+  final PlaceCategory? category;
+  final ValueChanged<PlaceCategory?> onCategoryChanged;
   final TextEditingController placeName;
   final double radius;
   final TriggerType trigger;
@@ -71,38 +79,48 @@ class PlaceSection extends StatelessWidget {
       children: [
         SectionCard(
           children: [
-            PlaceSearchField(
-              nearLat: point?.latitude ?? pos?.latitude,
-              nearLng: point?.longitude ?? pos?.longitude,
-              onSelected: (r) => onPlaceNamed(LatLng(r.latitude, r.longitude), r.name),
+            PillSegmented<bool>(
+              options: {false: s.onePlace, true: s.anyPlace},
+              value: category != null,
+              onChanged: (any) => onCategoryChanged(any ? PlaceCategory.grocery : null),
             ),
             const SizedBox(height: 12),
-            MapPicker(
-              controller: mapController,
-              point: point,
-              radiusMeters: radius,
-              onTap: onPointChanged,
-              onReady: onMapReady,
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Expanded(child: Text(s.tapMapHint, style: TextStyle(color: scheme.onSurfaceVariant))),
-                TextButton.icon(
-                  onPressed: locating ? null : onUseMyLocation,
-                  icon: locating
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.my_location),
-                  label: Text(s.useMyLocation),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: placeName,
-              textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(labelText: s.placeName, prefixIcon: const Icon(Icons.label_outline)),
-            ),
+            if (category != null)
+              CategoryPicker(value: category!, onChanged: onCategoryChanged)
+            else ...[
+              PlaceSearchField(
+                nearLat: point?.latitude ?? pos?.latitude,
+                nearLng: point?.longitude ?? pos?.longitude,
+                onSelected: (r) => onPlaceNamed(LatLng(r.latitude, r.longitude), r.name),
+              ),
+              const SizedBox(height: 12),
+              MapPicker(
+                controller: mapController,
+                point: point,
+                radiusMeters: radius,
+                onTap: onPointChanged,
+                onReady: onMapReady,
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(child: Text(s.tapMapHint, style: TextStyle(color: scheme.onSurfaceVariant))),
+                  TextButton.icon(
+                    onPressed: locating ? null : onUseMyLocation,
+                    icon: locating
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.my_location),
+                    label: Text(s.useMyLocation),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: placeName,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(labelText: s.placeName, prefixIcon: const Icon(Icons.label_outline)),
+              ),
+            ],
             const SizedBox(height: 16),
             // "Radius" with the value set big, as in the design.
             Padding(

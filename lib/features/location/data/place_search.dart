@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
+import '../domain/place_category.dart';
+
 /// A place with coordinates, ready to put on the map.
 class PlaceResult {
   const PlaceResult({required this.name, required this.address, required this.latitude, required this.longitude});
@@ -168,6 +170,44 @@ class PlaceSearch {
         .timeout(_timeout);
     final list = (_decode(res)['places'] as List<dynamic>?) ?? const [];
     return [for (final p in list.cast<Map<String, dynamic>>()) _place(p)];
+  }
+
+  /// Most results Google returns for one [nearby] call.
+  static const nearbyLimit = 20;
+
+  /// Places of the given Google [types] around a position, closest first.
+  /// Throws on network or key failure.
+  Future<List<NearbyPlace>> nearby(
+    List<String> types,
+    double lat,
+    double lng, {
+    required double radius,
+    String language = 'en',
+  }) async {
+    final res = await _client
+        .post(
+          Uri.https(_host, '/v1/places:searchNearby'),
+          headers: await _headers('places.displayName,places.location'),
+          body: jsonEncode({
+            'includedTypes': types,
+            'maxResultCount': nearbyLimit,
+            'rankPreference': 'DISTANCE',
+            'languageCode': _lang(language),
+            'locationRestriction': {
+              'circle': {
+                'center': {'latitude': lat, 'longitude': lng},
+                'radius': radius,
+              },
+            },
+          }),
+        )
+        .timeout(_timeout);
+    final list = (_decode(res)['places'] as List<dynamic>?) ?? const [];
+    return [
+      for (final p in list.cast<Map<String, dynamic>>())
+        if (p['location'] case {'latitude': final num a, 'longitude': final num o})
+          NearbyPlace(name: _text(p['displayName']) ?? '', latitude: a.toDouble(), longitude: o.toDouble()),
+    ];
   }
 
   static PlaceResult _place(Map<String, dynamic> p, {String fallbackName = '', String fallbackAddress = ''}) {

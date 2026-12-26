@@ -53,6 +53,16 @@ class GeofenceEvaluator {
   static double distanceMeters(Reminder r, double lat, double lng) =>
       _distance.as(LengthUnit.Meter, LatLng(r.latitude!, r.longitude!), LatLng(lat, lng));
 
+  /// The [places] entry closest to a position, and how far it is.
+  static (NearbyPlace, double)? nearest(List<NearbyPlace>? places, double lat, double lng) {
+    (NearbyPlace, double)? best;
+    for (final p in places ?? const <NearbyPlace>[]) {
+      final d = _distance.as(LengthUnit.Meter, LatLng(p.latitude, p.longitude), LatLng(lat, lng)).toDouble();
+      if (best == null || d < best.$2) best = (p, d);
+    }
+    return best;
+  }
+
   /// Forget a reminder (deleted or edited).
   void reset([String? id]) {
     if (id == null) {
@@ -75,21 +85,28 @@ class GeofenceEvaluator {
     return r.oncePerDay && last != null && last.year == now.year && last.month == now.month && last.day == now.day;
   }
 
-  /// Returns the reminders that should go off now.
+  /// Returns the reminders that should go off now. [nearby] holds the known
+  /// places for reminders that wait for a kind of place; one whose kind has
+  /// not been looked up yet is left alone.
   List<Reminder> evaluate(
     Iterable<Reminder> reminders,
     double lat,
     double lng, {
     required DateTime now,
     double accuracyMeters = 0,
+    Map<PlaceCategory, List<NearbyPlace>> nearby = const {},
   }) {
     final fired = <Reminder>[];
     for (final r in reminders) {
-      if (!r.hasPlace || !r.enabled || r.isCompleted || r.firedAt != null) continue;
+      if (!r.isWatchable || !r.enabled || r.isCompleted || r.firedAt != null) continue;
 
-      final d = distanceMeters(r, lat, lng);
+      final kind = r.category;
+      if (kind != null && !nearby.containsKey(kind)) continue;
+      final closest = kind == null ? null : nearest(nearby[kind], lat, lng);
+      final d = kind == null ? distanceMeters(r, lat, lng) : closest?.$2 ?? double.infinity;
       final buffer = accuracyMeters.clamp(0, 50) / 2;
       var prev = _state[r.id];
+      final place = closest?.$1.name ?? '';
       if (prev != null && now.difference(prev.updated) > maxStateAge) prev = null;
 
       final bool inside;
@@ -114,7 +131,8 @@ class GeofenceEvaluator {
       if (_quietToday(r, now)) {
         pending = false;
       } else if ((transition || pending) && open) {
-        fired.add(r);
+        // Name the place you reached; when leaving, the closest is a guess.
+        fired.add(kind == null ? r : r.copyWith(matchedPlace: arrive ? place : ''));
         pending = false;
       } else if (transition && !open) {
         pending = true;

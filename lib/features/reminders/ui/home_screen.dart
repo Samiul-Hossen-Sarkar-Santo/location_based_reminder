@@ -4,7 +4,6 @@ import '../../../app/app_scope.dart';
 import '../../../core/ads/banner_ad_slot.dart';
 import '../../../core/l10n/strings.dart';
 import '../../../core/widgets/app_mark.dart';
-import '../../location/domain/geofence_evaluator.dart';
 import '../../location/ui/location_status_banner.dart';
 import '../../map/ui/reminders_map_screen.dart';
 import '../../settings/ui/settings_screen.dart';
@@ -209,8 +208,7 @@ class _TonalList extends StatelessWidget {
     final app = AppScope.of(context);
     final f = app.format;
     final pos = app.monitor.lastPosition;
-    double? away(Reminder r) =>
-        pos == null || !r.hasPlace ? null : GeofenceEvaluator.distanceMeters(r, pos.latitude, pos.longitude);
+    double? away(Reminder r) => app.monitor.distanceTo(r);
 
     final due = sections[HomeSection.due] ?? const <Reminder>[];
     final upcoming = sections[HomeSection.upcoming] ?? const <Reminder>[];
